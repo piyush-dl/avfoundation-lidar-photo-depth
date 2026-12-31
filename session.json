@@ -5,8 +5,12 @@
  "started": "2026-12-31T14:57:41Z",
  "ends_by": "2026-12-31T20:27:39Z",
  "idle_minutes": 45.0,
- "runs": 0,
- "state": "idle",
- "sha": null,
- "updated": "2026-12-31T14:57:41Z"
+ "runs": 1,
+ "state": "running",
+ "sha": "01e0be76d796638b5987d4e6dd0296475cd49046",
+ "updated": "2026-12-31T14:58:04Z",
+ "subject": "ARKit reference pass after the AVF close-up",
+ "dir": "runs/001_01e0be7",
+ "ok": null,
+ "steps": null
 }
