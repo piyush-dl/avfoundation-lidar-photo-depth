@@ -50,8 +50,18 @@ straight above the target, at 18 to 35 cm. The label shows the distance, the sha
 depth in the centre, and `ready`. Tap the red button and hold still until it says
 `Saved #n ... (5 photos)`. Tap the picture to switch between the camera view and the depth view.
 
+**Close-up step** (Settings > Close-up step, on by default): after the photos the camera view says
+"Tap wound centre, drag to its edge". Touch the wound centre, drag to its edge and lift. Then move
+the phone slowly toward the circle. The app follows the wound in the camera image with Vision's
+object tracker (AVFoundation gives no camera poses) and records unfiltered streamed LiDAR depth
+(320 x 240, about 15 frames a second) and an HEVC video until the wound is covered from 15 cm or
+closer, depth is lost, or 8 s pass. **Skip** saves the photos alone; **Done** stops early.
+Everything goes into the same `_depth.zip` (`closeup_step`, a `closeup` section in
+`meta.json`, `closeup/depth/NNN.npy`, `closeup/video.mp4`), and the status reads
+`Saved #n ... (5 + N close-up)`.
+
 Settings (gear on the home screen) has the save folder and a **LiDAR photo depth** section:
-unfiltered (raw) or filtered depth, and the number of photos per capture.
+unfiltered (raw) or filtered depth, and the number of photos per capture; and the **Close-up step** switch.
 
 Captures are in the Files app under **On My iPhone > AVF Depth > captures**. Share the
 `_depth.zip` (it holds the photo too). Do not put captures in this repository.

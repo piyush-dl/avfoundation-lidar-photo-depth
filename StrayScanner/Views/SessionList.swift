@@ -151,6 +151,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage(LiDARSettings.unfilteredKey) private var unfiltered = true
     @AppStorage(LiDARSettings.photosKey) private var photos = LiDARSettings.defaultPhotos
+    @AppStorage(CloseupSetting.key) private var closeupOn = true
     @State private var folderName = CaptureStorage.chosenFolderName
     @State private var picking = false
     @State private var message: String?
@@ -211,6 +212,20 @@ struct SettingsView: View {
                     Unlike 3d_exporter (ARKit depth, 256 x 192), this app saves the depth of AVFoundation \
                     LiDAR photos (768 x 576), one depth map per photo of the burst. Unfiltered depth leaves \
                     holes where the LiDAR is unsure; filtered depth fills and smooths them.
+                    """)
+                }
+                Section {
+                    Toggle("Close-up after each photo", isOn: $closeupOn)
+                        .accessibilityIdentifier("closeupToggle")
+                } header: {
+                    Text("Close-up step")
+                } footer: {
+                    Text("""
+                    After the photos, tap the wound centre and drag to its edge, then move the iPhone \
+                    slowly toward the circle. The app follows the wound in the camera image and records \
+                    streamed LiDAR depth (unfiltered, about 15 a second) and a short video until the wound \
+                    is covered (or about 8 seconds), then saves everything in the same depth zip. Tap Skip \
+                    to save the photos alone, or Done to stop early.
                     """)
                 }
             }
