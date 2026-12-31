@@ -1,0 +1,62 @@
+ok    photo_from_source equals the spec example [[0.0, -0.5, 719.25], [0.5, 0.0, -120.25], [0.0, 0.0, 1.0]]
+renderPhoto 1920x1440: 34 ms
+ok    white block at photo pixel (569, 380): 255
+ok    exactly one lit photo pixel (1)
+ok    intrinsics written as rows [[1400.0, 0.0, 960.0], [0.0, 1401.0, 720.0], [0.0, 0.0, 1.0]]
+ok    intrinsics 4032x3024 -> 1920x1440 [[1400.0, 0.0, 952.1190476190476], [0.0, 1400.0, 714.0238095238095], [0.0, 0.0, 1.0]]
+ok    centred intrinsics 4032x3024 -> 768x576 [[560.0, 0.0, 383.5], [0.0, 560.0, 287.5], [0.0, 0.0, 1.0]]
+ok    intrinsics refused for a photo of another aspect ratio
+renderPhoto 4032x3024 (supersampled): 179 ms
+ok    supersampled block keeps its brightness (0.9994)
+ok    supersampled block centred at (473.795, 363.303), photo_from_source says (473.786, 363.310)
+ok    1-pixel stripes do not alias (mean 127.5, std 13.7, min 102)
+ok    photo written (9200 bytes)
+ok    AVF bundle with photo written (5321314 bytes)
+ok    NaN timestamp is written as null, not a crash
+ok    frames of different sizes are refused
+depth buffer: 1024 bytes per row for 1000 bytes of pixels
+ok    padded Float32 depth buffer packed row by row
+image planes: 1024 and 1024 bytes per row for 1000 bytes of pixels
+ok    bi-planar YCbCr image packed plane by plane
+ok    second capture refused while a burst is under way
+ok    burst reports progress ["1/5", "2/5", "3/5", "4/5"]
+ok    burst of 5: all depth frames, photo index 0, first photo's image, photo asked once
+ok    burst idle once finished
+ok    photo outside a burst ignored
+ok    a new burst can start
+ok    burst of 1 finishes at once
+ok    depth size change fails the burst: depth size changed during the burst (1x1, then 1x2)
+ok    photo without depth fails the burst: photo 1 of 3 came without depth
+ok    unreadable first photo reported
+ok    synthetic stream frame 320x240, no confidence
+ok    FrameGeometry: grid pixel -> camera point -> grid pixel
+ok    image principal point -> grid centre (u: 159.5, v: 119.5)
+ok    imagePoint and gridPoint are inverse
+ok    focal length in image and grid pixels
+ok    the principal point is on the optical axis (z forward)
+ok    points behind the camera do not project
+ok    identity intrinsics (none known) refused
+ok    a mark outside the depth is refused
+ok    marked centre within 0.3 mm of the wound bed centre (0.163 mm)
+ok    marked radius 12.07 mm (wound 12 mm)
+ok    disc normal points at the camera
+ok    radius 66.7 image px
+ok    approach 25 -> 12 cm stops on coverage after 43 frames (1.0, 113 cells)
+ok    coverage needs 10 close frames on every 2 mm cell
+ok    closest distance 12.8 cm
+ok    the circle follows the tracked centre in every frame
+ok    circle radius from measured depth: 137.3 px at 12 cm
+ok    lost tracking: frames kept with circle null, no coverage
+ok    depth_lost at frame 19 (expected 19), 20 frames kept
+ok    time_limit after 121 frames (expected 121)
+ok    the close-up video is stored as is in the zip
+ok    close-up frames of different sizes are refused
+ok    a close-up whose circles do not match its frames is refused
+ok    a close-up without frames is refused
+ok    synthetic AVF wound capture written (22115389 bytes)
+
+[notice] A new release of pip is available: 26.3 -> 26.3.1
+[notice] To update, run: /private/tmp/dbx/venv/bin/python3.15 -m pip install --upgrade pip
+AVF bundle and photo OK: ['ci.jpg', 'depth/000.npy', 'depth/001.npy', 'depth/002.npy', 'meta.json']
+synthetic close-up OK: 43 frames, coverage 1 closest 0.1277 m
+synthetic AVF bundle OK: 51 entries, 22109477 bytes

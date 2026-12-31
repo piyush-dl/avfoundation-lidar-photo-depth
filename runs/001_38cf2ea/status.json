@@ -1,0 +1,39 @@
+{
+ "sha": "38cf2ea18757ad1e4a979b529a99697deea7b8ff",
+ "subject": "Close-up step: mark the wound, move closer, record stream depth and video",
+ "ok": false,
+ "steps": [
+  {
+   "name": "App icons (green placeholders, generated from the icon set's Contents.json)",
+   "exit": 0,
+   "seconds": 0.1,
+   "log": "01_app_icons_green_placeholders_generated_f.log"
+  },
+  {
+   "name": "Check the AVF Depth controller is in the source",
+   "exit": 0,
+   "seconds": 0.0,
+   "log": "02_check_the_avf_depth_controller_is_in_the.log"
+  },
+  {
+   "name": "Select the newest released Xcode",
+   "exit": 0,
+   "seconds": 7.5,
+   "log": "03_select_the_newest_released_xcode.log"
+  },
+  {
+   "name": "Test the bundle writer on the Mac (format, photo mapping, intrinsics, burst, close-up, zip)",
+   "exit": 0,
+   "seconds": 33.9,
+   "log": "04_test_the_bundle_writer_on_the_mac_format.log"
+  },
+  {
+   "name": "Build (unsigned)",
+   "exit": 65,
+   "seconds": 31.8,
+   "log": "05_build_unsigned.log"
+  }
+ ],
+ "seconds": 73.4,
+ "finished": "2026-12-31T11:18:32Z"
+}
