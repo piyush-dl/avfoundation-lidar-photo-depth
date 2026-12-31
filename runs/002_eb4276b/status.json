@@ -1,0 +1,33 @@
+{
+ "sha": "eb4276b35daf596a779632b63d18712173e68f84",
+ "subject": "Capture with the AVFoundation LiDAR camera: photo bursts with 768x576 depth, scaled intrinsics, supersampled photo, Settings section, tests",
+ "ok": false,
+ "steps": [
+  {
+   "name": "App icons (green placeholders, generated from the icon set's Contents.json)",
+   "exit": 0,
+   "seconds": 0.3,
+   "log": "01_app_icons_green_placeholders_generated_f.log"
+  },
+  {
+   "name": "Check the AVF Depth controller is in the source",
+   "exit": 0,
+   "seconds": 0.0,
+   "log": "02_check_the_avf_depth_controller_is_in_the.log"
+  },
+  {
+   "name": "Select the newest released Xcode",
+   "exit": 0,
+   "seconds": 6.8,
+   "log": "03_select_the_newest_released_xcode.log"
+  },
+  {
+   "name": "Test the bundle writer on the Mac (format, photo mapping, intrinsics, burst, zip)",
+   "exit": 1,
+   "seconds": 10.0,
+   "log": "04_test_the_bundle_writer_on_the_mac_format.log"
+  }
+ ],
+ "seconds": 17.3,
+ "finished": "2026-12-31T09:36:55Z"
+}

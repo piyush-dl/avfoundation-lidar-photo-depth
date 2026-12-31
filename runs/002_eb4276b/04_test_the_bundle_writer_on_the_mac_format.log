@@ -1,0 +1,7 @@
+/tmp/dbx/core.swift:235:10: error: consecutive statements on a line must be separated by ';'
+233 |                 }
+234 |             }
+235 |         }        if let conf = f.confidence {
+    |          `- error: consecutive statements on a line must be separated by ';'
+236 |             conf.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
+237 |                 for y in stride(from: f.rows / 4, to: 3 * f.rows / 4, by: 2) {
