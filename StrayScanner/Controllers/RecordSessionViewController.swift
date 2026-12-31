@@ -1654,7 +1654,7 @@ final class WoundTracker {
             lastError = error.localizedDescription
             return nil
         }
-        guard let result = request.results?.first else { return nil }
+        guard let result = request.results?.first as? VNDetectedObjectObservation else { return nil }
         observation = result
         lastConfidence = result.confidence
         guard result.confidence >= WoundTracker.minConfidence else { return nil }
