@@ -1,0 +1,36 @@
+ok    photo_from_source equals the spec example [[0.0, -0.5, 719.25], [0.5, 0.0, -120.25], [0.0, 0.0, 1.0]]
+renderPhoto 1920x1440: 33 ms
+ok    white block at photo pixel (569, 380): 255
+ok    exactly one lit photo pixel (1)
+ok    intrinsics written as rows [[1400.0, 0.0, 960.0], [0.0, 1401.0, 720.0], [0.0, 0.0, 1.0]]
+ok    intrinsics 4032x3024 -> 1920x1440 [[1400.0, 0.0, 952.1190476190476], [0.0, 1400.0, 714.0238095238095], [0.0, 0.0, 1.0]]
+ok    centred intrinsics 4032x3024 -> 768x576 [[560.0, 0.0, 383.5], [0.0, 560.0, 287.5], [0.0, 0.0, 1.0]]
+ok    intrinsics refused for a photo of another aspect ratio
+renderPhoto 4032x3024 (supersampled): 261 ms
+ok    supersampled block keeps its brightness (0.9994)
+ok    supersampled block centred at (473.795, 363.303), photo_from_source says (473.786, 363.310)
+ok    1-pixel stripes do not alias (mean 127.5, std 13.7, min 102)
+ok    photo written (9200 bytes)
+ok    AVF bundle with photo written (5321314 bytes)
+ok    NaN timestamp is written as null, not a crash
+ok    frames of different sizes are refused
+depth buffer: 1024 bytes per row for 1000 bytes of pixels
+ok    padded Float32 depth buffer packed row by row
+image planes: 1024 and 1024 bytes per row for 1000 bytes of pixels
+ok    bi-planar YCbCr image packed plane by plane
+ok    second capture refused while a burst is under way
+ok    burst reports progress ["1/5", "2/5", "3/5", "4/5"]
+ok    burst of 5: all depth frames, photo index 0, first photo's image, photo asked once
+ok    burst idle once finished
+ok    photo outside a burst ignored
+ok    a new burst can start
+ok    burst of 1 finishes at once
+ok    depth size change fails the burst: depth size changed during the burst (1x1, then 1x2)
+ok    photo without depth fails the burst: photo 1 of 3 came without depth
+ok    unreadable first photo reported
+ok    synthetic AVF wound capture written (8862765 bytes)
+
+[notice] A new release of pip is available: 26.2.1 -> 26.3.1
+[notice] To update, run: /private/tmp/dbx/venv/bin/python3.14 -m pip install --upgrade pip
+AVF bundle and photo OK: ['ci.jpg', 'depth/000.npy', 'depth/001.npy', 'depth/002.npy', 'meta.json']
+synthetic AVF bundle OK: 7 entries, 8862037 bytes

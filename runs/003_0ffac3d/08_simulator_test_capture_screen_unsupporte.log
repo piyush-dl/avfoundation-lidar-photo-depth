@@ -1,0 +1,21 @@
+com.apple.CoreSimulator.SimRuntime.iOS-26-2 iPhone 16 Pro Max
+Test Case '-[StrayScannerTests.ExporterSimulatorTests testCaptureScreenAndSyntheticCapture]' started.
+Test Case '-[StrayScannerTests.ExporterSimulatorTests testCaptureScreenAndSyntheticCapture]' passed (121.309 seconds).
+	 Executed 1 test, with 0 failures (0 unexpected) in 121.309 (121.377) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 121.309 (121.401) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 121.309 (121.424) seconds
+** TEST SUCCEEDED **
+total 22192
+drwxr-xr-x  13 runner  wheel      416 Dec 31 09:46 .
+drwxrwxrwt  23 root    wheel      736 Dec 31 09:41 ..
+-rw-r--r--   1 runner  wheel   211107 Dec 31 09:44 1_capture_screen.png
+-rw-r--r--   1 runner  wheel   281666 Dec 31 09:45 2_button_in_simulator.png
+-rw-r--r--   1 runner  wheel   219072 Dec 31 09:45 3_after_synthetic_capture.png
+-rw-r--r--   1 runner  wheel   224181 Dec 31 09:46 4_saved_on_iphone_instead.png
+-rw-r--r--   1 runner  wheel   469543 Dec 31 09:46 5_settings.png
+-rw-r--r--   1 runner  wheel   469654 Dec 31 09:46 5b_settings_lidar_depth.png
+-rw-r--r--   1 runner  wheel   464972 Dec 31 09:46 6_settings_default.png
+-rw-r--r--   1 runner  wheel  8862695 Dec 31 09:45 simulator_cap_20261231_094524_919_depth.zip
+-rw-r--r--   1 runner  wheel    10418 Dec 31 09:45 simulator_cap_20261231_094524_919.jpg
+drwxr-xr-x   4 runner  wheel      128 Dec 31 09:46 tests.xcresult
+-rw-r--r--   1 runner  wheel    79355 Dec 31 09:46 xcodebuild-test.log
