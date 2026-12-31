@@ -6,9 +6,9 @@
  "ends_by": "2026-12-31T14:55:30Z",
  "idle_minutes": 45.0,
  "runs": 3,
- "state": "idle",
+ "state": "ended",
  "sha": "0ffac3d20338781edb192e0b8f93a7c18fa7bd43",
- "updated": "2026-12-31T09:46:27Z",
+ "updated": "2026-12-31T10:31:40Z",
  "subject": "Fix a missing line break in centreStats",
  "dir": "runs/003_0ffac3d",
  "ok": true,
@@ -56,5 +56,6 @@
    "log": "08_simulator_test_capture_screen_unsupporte.log"
   }
  ],
- "seconds": 484.6
+ "seconds": 484.6,
+ "reason": "idle"
 }
