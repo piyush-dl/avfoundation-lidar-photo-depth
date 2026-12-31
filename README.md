@@ -13,7 +13,7 @@ ARKit, so the two can be compared on the same wound models.
 | Depth size | 256 x 192 | 768 x 576 (WWDC22 session 110429) |
 | Depth processing | per-frame LiDAR depth | depth fused from LiDAR and the colour image by Apple's model; unfiltered (raw, with holes) by default, filtered optional |
 | Frames per capture | 15 video frames (about 0.25 s) | a burst of 1, 3, 5 (default) or 9 photos, each with its own depth |
-| Confidence map, camera poses | yes | no (written as `null`) |
+| Confidence map, camera poses | yes | not for the photos (written as `null`); the optional ARKit reference pass after the close-up has both |
 
 The LiDAR hardware is the same (about 576 dots). The question is whether the denser photo depth
 keeps detail, such as the depth of a hollow, that ARKit's depth smooths away.
@@ -60,8 +60,20 @@ Everything goes into the same `_depth.zip` (`closeup_step`, a `closeup` section 
 `meta.json`, `closeup/depth/NNN.npy`, `closeup/video.mp4`), and the status reads
 `Saved #n ... (5 + N close-up)`.
 
+**ARKit reference pass** (Settings > ARKit reference pass, on by default, needs the close-up
+step): right after the close-up the app stops the AVFoundation camera and runs ARKit on the same
+scene. Keep the wound and the phone's surroundings still, move the phone back to about 22 cm and
+then in again to 13 cm or closer; the pass stops by itself there or after 12 s (**Skip** before
+the way back, **Done** after it). It records ARKit `sceneDepth` (256 x 192, with confidence and
+camera poses) and an HEVC video with a pose for every frame, into the same `_depth.zip`
+(`arkit_reference_step`, an `arkit_reference` section in `meta.json`, `arkit/depth/NNN.npy`,
+`arkit/confidence/NNN.npy`, `arkit/video.mp4`), and the status reads
+`Saved #n ... (5 + N close-up + M ARKit)`. On the PC, the AVF close-up video frames are matched
+to the ARKit video frames (SIFT features, lifted to 3D with ARKit depth, then PnP), so each AVF
+close-up depth frame gets a camera pose in ARKit's world. See `HANDOFF_ARKIT_REFERENCE.md`.
+
 Settings (gear on the home screen) has the save folder and a **LiDAR photo depth** section:
-unfiltered (raw) or filtered depth, and the number of photos per capture; and the **Close-up step** switch.
+unfiltered (raw) or filtered depth, and the number of photos per capture; and the **Close-up step** and **ARKit reference pass** switches.
 
 Captures are in the Files app under **On My iPhone > AVF Depth > captures**. Share the
 `_depth.zip` (it holds the photo too). Do not put captures in this repository.
