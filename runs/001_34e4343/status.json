@@ -1,0 +1,51 @@
+{
+ "sha": "34e4343833e7ed90e8b97881ba962875008e6d9a",
+ "subject": "Start AVF Depth from 3d_exporter 080c171: new name, bundle ID, ipa name, green icons, docs",
+ "ok": true,
+ "steps": [
+  {
+   "name": "App icons (green placeholders, generated from the icon set's Contents.json)",
+   "exit": 0,
+   "seconds": 0.3,
+   "log": "01_app_icons_green_placeholders_generated_f.log"
+  },
+  {
+   "name": "Check the AVF Depth controller is in the source",
+   "exit": 0,
+   "seconds": 0.0,
+   "log": "02_check_the_avf_depth_controller_is_in_the.log"
+  },
+  {
+   "name": "Select the newest released Xcode",
+   "exit": 0,
+   "seconds": 51.7,
+   "log": "03_select_the_newest_released_xcode.log"
+  },
+  {
+   "name": "Test the bundle writer on the Mac (format, photo mapping, zip)",
+   "exit": 0,
+   "seconds": 61.4,
+   "log": "04_test_the_bundle_writer_on_the_mac_format.log"
+  },
+  {
+   "name": "Build (unsigned)",
+   "exit": 0,
+   "seconds": 91.8,
+   "log": "05_build_unsigned.log"
+  },
+  {
+   "name": "Rename (so it installs next to 3d_exporter) and package",
+   "exit": 0,
+   "seconds": 0.1,
+   "log": "06_rename_so_it_installs_next_to_3d_exporte.log"
+  },
+  {
+   "name": "Simulator test (capture screen, unsupported-device path, synthetic capture)",
+   "exit": 0,
+   "seconds": 390.5,
+   "log": "08_simulator_test_capture_screen_unsupporte.log"
+  }
+ ],
+ "seconds": 596.1,
+ "finished": "2026-12-31T09:35:52Z"
+}
