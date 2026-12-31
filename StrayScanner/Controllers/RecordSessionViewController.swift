@@ -273,7 +273,8 @@ enum DepthBundleWriter {
                     if v.isFinite && v > 0 { depths.append(v) }
                 }
             }
-        }        if let conf = f.confidence {
+        }
+        if let conf = f.confidence {
             conf.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
                 for y in stride(from: f.rows / 4, to: 3 * f.rows / 4, by: 2) {
                     for x in stride(from: f.cols / 4, to: 3 * f.cols / 4, by: 2) {
