@@ -5,44 +5,13 @@
  "started": "2026-12-31T11:16:54Z",
  "ends_by": "2026-12-31T16:46:52Z",
  "idle_minutes": 45.0,
- "runs": 1,
- "state": "idle",
- "sha": "38cf2ea18757ad1e4a979b529a99697deea7b8ff",
- "updated": "2026-12-31T11:18:32Z",
- "subject": "Close-up step: mark the wound, move closer, record stream depth and video",
- "dir": "runs/001_38cf2ea",
- "ok": false,
- "steps": [
-  {
-   "name": "App icons (green placeholders, generated from the icon set's Contents.json)",
-   "exit": 0,
-   "seconds": 0.1,
-   "log": "01_app_icons_green_placeholders_generated_f.log"
-  },
-  {
-   "name": "Check the AVF Depth controller is in the source",
-   "exit": 0,
-   "seconds": 0.0,
-   "log": "02_check_the_avf_depth_controller_is_in_the.log"
-  },
-  {
-   "name": "Select the newest released Xcode",
-   "exit": 0,
-   "seconds": 7.5,
-   "log": "03_select_the_newest_released_xcode.log"
-  },
-  {
-   "name": "Test the bundle writer on the Mac (format, photo mapping, intrinsics, burst, close-up, zip)",
-   "exit": 0,
-   "seconds": 33.9,
-   "log": "04_test_the_bundle_writer_on_the_mac_format.log"
-  },
-  {
-   "name": "Build (unsigned)",
-   "exit": 65,
-   "seconds": 31.8,
-   "log": "05_build_unsigned.log"
-  }
- ],
+ "runs": 2,
+ "state": "running",
+ "sha": "5b6e604dedc7fd8d3b602769583b1fc5fbd69277",
+ "updated": "2026-12-31T11:20:03Z",
+ "subject": "WoundTracker: cast Vision results to VNDetectedObjectObservation",
+ "dir": "runs/002_5b6e604",
+ "ok": null,
+ "steps": null,
  "seconds": 73.4
 }
