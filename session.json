@@ -5,38 +5,13 @@
  "started": "2026-12-31T09:25:30Z",
  "ends_by": "2026-12-31T14:55:30Z",
  "idle_minutes": 45.0,
- "runs": 2,
- "state": "idle",
- "sha": "eb4276b35daf596a779632b63d18712173e68f84",
- "updated": "2026-12-31T09:36:55Z",
- "subject": "Capture with the AVFoundation LiDAR camera: photo bursts with 768x576 depth, scaled intrinsics, supersampled photo, Settings section, tests",
- "dir": "runs/002_eb4276b",
- "ok": false,
- "steps": [
-  {
-   "name": "App icons (green placeholders, generated from the icon set's Contents.json)",
-   "exit": 0,
-   "seconds": 0.3,
-   "log": "01_app_icons_green_placeholders_generated_f.log"
-  },
-  {
-   "name": "Check the AVF Depth controller is in the source",
-   "exit": 0,
-   "seconds": 0.0,
-   "log": "02_check_the_avf_depth_controller_is_in_the.log"
-  },
-  {
-   "name": "Select the newest released Xcode",
-   "exit": 0,
-   "seconds": 6.8,
-   "log": "03_select_the_newest_released_xcode.log"
-  },
-  {
-   "name": "Test the bundle writer on the Mac (format, photo mapping, intrinsics, burst, zip)",
-   "exit": 1,
-   "seconds": 10.0,
-   "log": "04_test_the_bundle_writer_on_the_mac_format.log"
-  }
- ],
+ "runs": 3,
+ "state": "running",
+ "sha": "0ffac3d20338781edb192e0b8f93a7c18fa7bd43",
+ "updated": "2026-12-31T09:38:21Z",
+ "subject": "Fix a missing line break in centreStats",
+ "dir": "runs/003_0ffac3d",
+ "ok": null,
+ "steps": null,
  "seconds": 17.3
 }
