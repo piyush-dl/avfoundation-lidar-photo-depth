@@ -5,8 +5,12 @@
  "started": "2026-12-31T09:25:30Z",
  "ends_by": "2026-12-31T14:55:30Z",
  "idle_minutes": 45.0,
- "runs": 0,
- "state": "idle",
- "sha": null,
- "updated": "2026-12-31T09:25:30Z"
+ "runs": 1,
+ "state": "running",
+ "sha": "34e4343833e7ed90e8b97881ba962875008e6d9a",
+ "updated": "2026-12-31T09:25:54Z",
+ "subject": "Start AVF Depth from 3d_exporter 080c171: new name, bundle ID, ipa name, green icons, docs",
+ "dir": "runs/001_34e4343",
+ "ok": null,
+ "steps": null
 }
