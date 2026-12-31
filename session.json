@@ -6,9 +6,9 @@
  "ends_by": "2026-12-31T20:27:39Z",
  "idle_minutes": 45.0,
  "runs": 2,
- "state": "idle",
+ "state": "ended",
  "sha": "ecae93cab2cb762ee0381110ce571284ac139cbc",
- "updated": "2026-12-31T15:11:08Z",
+ "updated": "2026-12-31T15:56:19Z",
  "subject": "README: ARKit reference pass",
  "dir": "runs/002_ecae93c",
  "ok": true,
@@ -56,5 +56,6 @@
    "log": "08_simulator_test_capture_screen_unsupporte.log"
   }
  ],
- "seconds": 175.3
+ "seconds": 175.3,
+ "reason": "idle"
 }
