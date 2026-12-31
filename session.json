@@ -5,8 +5,12 @@
  "started": "2026-12-31T11:16:54Z",
  "ends_by": "2026-12-31T16:46:52Z",
  "idle_minutes": 45.0,
- "runs": 0,
- "state": "idle",
- "sha": null,
- "updated": "2026-12-31T11:16:54Z"
+ "runs": 1,
+ "state": "running",
+ "sha": "38cf2ea18757ad1e4a979b529a99697deea7b8ff",
+ "updated": "2026-12-31T11:17:17Z",
+ "subject": "Close-up step: mark the wound, move closer, record stream depth and video",
+ "dir": "runs/001_38cf2ea",
+ "ok": null,
+ "steps": null
 }
