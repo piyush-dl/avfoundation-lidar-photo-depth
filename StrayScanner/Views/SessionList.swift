@@ -145,9 +145,12 @@ struct SessionList: View {
     }
 }
 
-/// Where captures are saved. Chosen once; every capture after that goes there without asking.
+/// Where captures are saved (chosen once; every capture after that goes there without asking),
+/// and how the LiDAR photo depth is taken.
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
+    @AppStorage(LiDARSettings.unfilteredKey) private var unfiltered = true
+    @AppStorage(LiDARSettings.photosKey) private var photos = LiDARSettings.defaultPhotos
     @State private var folderName = CaptureStorage.chosenFolderName
     @State private var picking = false
     @State private var message: String?
@@ -157,7 +160,7 @@ struct SettingsView: View {
         NavigationView {
             Form {
                 Section {
-                    Label(folderName ?? "This iPhone (3d_exporter > captures)",
+                    Label(folderName ?? "This iPhone (AVF Depth > captures)",
                           systemImage: folderName == nil ? "iphone" : "folder")
                         .accessibilityIdentifier("captureFolder")
                     Button("Choose folder (On My iPhone or iCloud Drive)") { picking = true }
@@ -186,6 +189,28 @@ struct SettingsView: View {
 
                     If the folder cannot be written, that capture is saved on this iPhone instead and the \
                     capture screen says so.
+                    """)
+                }
+                Section {
+                    Toggle("Unfiltered depth (raw)", isOn: $unfiltered)
+                        .accessibilityIdentifier("unfilteredDepth")
+                    VStack(alignment: .leading) {
+                        Text("Photos per capture")
+                        Picker("Photos per capture", selection: $photos) {
+                            ForEach(LiDARSettings.photoChoices, id: \.self) { n in
+                                Text("\(n)").tag(n)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .accessibilityIdentifier("photosPerCapture")
+                    }
+                } header: {
+                    Text("LiDAR photo depth")
+                } footer: {
+                    Text("""
+                    Unlike 3d_exporter (ARKit depth, 256 x 192), this app saves the depth of AVFoundation \
+                    LiDAR photos (768 x 576), one depth map per photo of the burst. Unfiltered depth leaves \
+                    holes where the LiDAR is unsure; filtered depth fills and smooths them.
                     """)
                 }
             }

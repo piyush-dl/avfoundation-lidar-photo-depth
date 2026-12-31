@@ -55,7 +55,7 @@ jobs:
           # Xcode 26 ships the Metal shader compiler as a separate component; some runner images lack it.
           xcrun -f metal >/dev/null 2>&1 && xcrun metal -v >/dev/null 2>&1 || xcodebuild -downloadComponent MetalToolchain
 
-      - name: Test the bundle writer on the Mac (format, photo mapping, zip)
+      - name: Test the bundle writer on the Mac (format, photo mapping, intrinsics, burst, zip)
         run: |
           mkdir -p /tmp/dbx
           { printf 'import Foundation\nimport simd\nimport CoreVideo\nimport ImageIO\nimport CoreGraphics\n'
@@ -71,6 +71,7 @@ jobs:
               print(ok ? "ok    \(what)" : "FAIL  \(what)")
               if !ok { failures += 1 }
           }
+          func near(_ a: Double, _ b: Double, _ tol: Double) -> Bool { abs(a - b) <= tol }
           let zipPath = CommandLine.arguments[1], jpgPath = CommandLine.arguments[2]
 
           // Spec section 5.3 worked example.
@@ -87,7 +88,7 @@ jobs:
           let t0 = Date()
           let rgba = DepthBundleWriter.renderPhoto(luma: luma, chroma: chroma, chromaCols: W / 2,
                                                    geometry: g, videoRange: false)
-          print(String(format: "renderPhoto: %.0f ms", Date().timeIntervalSince(t0) * 1000))
+          print(String(format: "renderPhoto 1920x1440: %.0f ms", Date().timeIntervalSince(t0) * 1000))
           func px(_ u: Int, _ v: Int) -> UInt8 { rgba[(v * 720 + u) * 4] }
           check(px(569, 380) == 255, "white block at photo pixel (569, 380): \(px(569, 380))")
           var lit = 0
@@ -99,33 +100,104 @@ jobs:
           let kr = DepthBundleWriter.matrixRows(K)
           check(kr == [[1400, 0, 960], [0, 1401, 720], [0, 0, 1]], "intrinsics written as rows \(kr)")
 
-          func frame(_ i: Int, confidence: Bool) -> DepthBundleFrame {
-              let rows = 192, cols = 256
+          // AVCameraCalibrationData intrinsics refer to intrinsicMatrixReferenceDimensions (for example
+          // 4032x3024) and are rescaled to the photo buffer, pixel-centre convention. By hand, s = 1920/4032 = 10/21:
+          // fx = 2940 * 10/21 = 1400, cx = 2000.5 * 10/21 - 0.5 = 20005/21 - 0.5, cy = 1500.5 * 10/21 - 0.5 = 15005/21 - 0.5.
+          let kRef: [[Double]] = [[2940, 0, 2000], [0, 2940, 1500], [0, 0, 1]]
+          do {
+              let ks = try DepthBundleWriter.scaleIntrinsics(kRef, reference: (cols: 4032, rows: 3024), to: (cols: 1920, rows: 1440))
+              let okF: Bool = near(ks[0][0], 1400, 1e-9) && near(ks[1][1], 1400, 1e-9)
+              let okC: Bool = near(ks[0][2], 20005.0 / 21.0 - 0.5, 1e-9) && near(ks[1][2], 15005.0 / 21.0 - 0.5, 1e-9)
+              let okRest: Bool = ks[0][1] == 0 && ks[1][0] == 0 && ks[2] == [0, 0, 1]
+              check(okF && okC && okRest, "intrinsics 4032x3024 -> 1920x1440 \(ks)")
+              // A centred principal point stays centred: 2016 * 768/4032 - 0.5 = 383.5, 1512 * 576/3024 - 0.5 = 287.5.
+              let kc = try DepthBundleWriter.scaleIntrinsics([[2940, 0, 2015.5], [0, 2940, 1511.5], [0, 0, 1]],
+                                                             reference: (cols: 4032, rows: 3024), to: (cols: 768, rows: 576))
+              check(near(kc[0][0], 560, 1e-9) && near(kc[0][2], 383.5, 1e-9) && near(kc[1][2], 287.5, 1e-9),
+                    "centred intrinsics 4032x3024 -> 768x576 \(kc)")
+          } catch {
+              check(false, "scaleIntrinsics: \(error)")
+          }
+          check((try? DepthBundleWriter.scaleIntrinsics(kRef, reference: (cols: 4032, rows: 3024), to: (cols: 1920, rows: 1080))) == nil,
+                "intrinsics refused for a photo of another aspect ratio")
+
+          // A 4032x3024 photo buffer (s = 720/3024 < 0.5) is supersampled 3x3 per photo pixel: a white block
+          // keeps its brightness and lands where photo_from_source says, and 1-pixel stripes do not alias.
+          let BW = 4032, BH = 3024
+          let bg = PhotoGeometry(sourceRows: BH, sourceCols: BW, outSize: 720)
+          let bigChroma = Data(repeating: 128, count: BW * BH / 2)
+          func renderBig(_ fill: (inout [UInt8]) -> Void) -> Data {
+              var l = [UInt8](repeating: 0, count: BW * BH)
+              fill(&l)
+              return DepthBundleWriter.renderPhoto(luma: Data(l), chroma: bigChroma, chromaCols: BW / 2, geometry: bg, videoRange: false)
+          }
+          let t1 = Date()
+          let block = renderBig { l in
+              for y in 1000..<1064 { for x in 2000..<2064 { l[y * BW + x] = 255 } }
+          }
+          print(String(format: "renderPhoto 4032x3024 (supersampled): %.0f ms", Date().timeIntervalSince(t1) * 1000))
+          var mass = 0.0, mu = 0.0, mv = 0.0
+          for v in 0..<720 {
+              for u in 0..<720 {
+                  let val = Double(block[(v * 720 + u) * 4])
+                  mass += val
+                  mu += val * Double(u)
+                  mv += val * Double(v)
+              }
+          }
+          let expMass: Double = 64.0 * 64.0 * bg.s * bg.s * 255.0
+          let pm = bg.photoFromSource
+          let xc = 2031.5, yc = 1031.5
+          let eu: Double = pm[0][0] * xc + pm[0][1] * yc + pm[0][2]
+          let ev: Double = pm[1][0] * xc + pm[1][1] * yc + pm[1][2]
+          check(abs(mass / expMass - 1) < 0.01, String(format: "supersampled block keeps its brightness (%.4f)", mass / expMass))
+          check(abs(mu / mass - eu) < 0.05 && abs(mv / mass - ev) < 0.05,
+                String(format: "supersampled block centred at (%.3f, %.3f), photo_from_source says (%.3f, %.3f)", mu / mass, mv / mass, eu, ev))
+          let stripes = renderBig { l in
+              for y in 0..<BH { for x in stride(from: 0, to: BW, by: 2) { l[y * BW + x] = 255 } }
+          }
+          var sMin = 255, sum1 = 0.0, sum2 = 0.0
+          for i in 0..<(720 * 720) {
+              let val = Int(stripes[i * 4])
+              sMin = min(sMin, val)
+              sum1 += Double(val)
+              sum2 += Double(val * val)
+          }
+          let sMean: Double = sum1 / 518400
+          let sStd: Double = (sum2 / 518400 - sMean * sMean).squareRoot()
+          check(sStd < 25 && sMin > 64, String(format: "1-pixel stripes do not alias (mean %.1f, std %.1f, min %d)", sMean, sStd, sMin))
+
+          // A bundle as the app writes it: AVFoundation photo depth, 768x576, no confidence, no pose,
+          // no tracking state, holes (NaN and 0) in rows 200..299.
+          let kPhoto: [[Double]] = [[1400, 0, 959.5], [0, 1400, 719.5], [0, 0, 1]]
+          func frame(_ i: Int) -> DepthBundleFrame {
+              let rows = 576, cols = 768
               var values = [Float](repeating: 0.25 + Float(i) * 0.001, count: rows * cols)
               values[0] = .nan
               values[1] = 0
               values[cols + 2] = 0.123456789
-              var conf = [UInt8](repeating: 2, count: rows * cols)
-              conf[0] = 0
-              conf[1] = 1
-              var pose = matrix_identity_float4x4
-              pose.columns.3 = SIMD4<Float>(0.002 * Float(i), 0, 0, 1)
-              return DepthBundleFrame(depth: values.withUnsafeBufferPointer { Data(buffer: $0) },
-                                      confidence: confidence ? Data(conf) : nil,
-                                      rows: rows, cols: cols, timestamp: 100 + Double(i) / 60,
-                                      intrinsics: kr, cameraToWorld: DepthBundleWriter.matrixRows(pose),
-                                      trackingState: i == 0 ? "limited:initializing" : "normal")
+              for y in 200..<300 { for x in 0..<cols { values[y * cols + x] = y % 2 == 0 ? .nan : 0 } }
+              return DepthBundleFrame(depth: values.withUnsafeBufferPointer { Data(buffer: $0) }, confidence: nil,
+                                      rows: rows, cols: cols, timestamp: 100 + Double(i) * 0.3,
+                                      intrinsics: kPhoto, cameraToWorld: DepthBundleFrame.noPose, trackingState: nil)
           }
-          let frames = [frame(0, confidence: true), frame(1, confidence: true), frame(2, confidence: false)]
+          let avf = CaptureSource(captureAPI: "AVFoundation", depthSource: "builtInLiDARDepthCamera.photo.unfiltered",
+                                  photoSource: "AVCapturePhoto.pixelBuffer")
+          let extra: [String: Any] = [
+              "burst_photos": 3, "depth_filtered": false, "depth_data_accuracy": "absolute", "depth_data_quality": "high",
+              "depth_original_type": "hdep", "intrinsic_reference_size": [3024, 4032], "photo_pixel_size": [1440, 1920],
+              "video_format": "1920x1440 420f", "stream_depth_format": "320x240 hdep",
+          ]
+          let device: [String: Any] = ["model_identifier": "ci", "app_name": "AVF Depth"]
+          let frames = [frame(0), frame(1), frame(2)]
           if let jpeg = DepthBundleWriter.jpeg(rgba: rgba, size: 720) {
               do { try jpeg.write(to: URL(fileURLWithPath: jpgPath)); check(true, "photo written (\(jpeg.count) bytes)") }
               catch { check(false, "photo: \(error)") }
               do {
-                  let zip = try DepthBundleWriter.makeBundle(frames: frames, photoIndex: 1, geometry: g,
-                                                             device: ["model_identifier": "ci"],
-                                                             photo: (name: "ci.jpg", jpeg: jpeg))
+                  let zip = try DepthBundleWriter.makeBundle(frames: frames, photoIndex: 0, geometry: g, device: device,
+                                                             extra: extra, source: avf, photo: (name: "ci.jpg", jpeg: jpeg))
                   try zip.write(to: URL(fileURLWithPath: zipPath))
-                  check(true, "bundle with photo written (\(zip.count) bytes)")
+                  check(true, "AVF bundle with photo written (\(zip.count) bytes)")
               } catch {
                   check(false, "bundle: \(error)")
               }
@@ -134,16 +206,15 @@ jobs:
           }
 
           var nanFrames = frames
-          nanFrames[2].cameraToWorld[0][3] = .nan
           nanFrames[2].timestamp = .nan
-          check((try? DepthBundleWriter.makeBundle(frames: nanFrames, photoIndex: 1, geometry: g, device: [:])) != nil,
-                "NaN pose and timestamp are written as null, not a crash")
+          check((try? DepthBundleWriter.makeBundle(frames: nanFrames, photoIndex: 0, geometry: g, device: [:], source: avf)) != nil,
+                "NaN timestamp is written as null, not a crash")
           var badFrames = frames
           badFrames[2].rows = 100
-          check((try? DepthBundleWriter.makeBundle(frames: badFrames, photoIndex: 1, geometry: g, device: [:])) == nil,
+          check((try? DepthBundleWriter.makeBundle(frames: badFrames, photoIndex: 0, geometry: g, device: [:], source: avf)) == nil,
                 "frames of different sizes are refused")
 
-          // Pixel buffers with row padding (as ARKit's can have) are packed without it.
+          // Pixel buffers with row padding (as AVFoundation's can have) are packed without it.
           func makeBuffer(_ w: Int, _ h: Int, _ format: OSType) -> CVPixelBuffer? {
               var pb: CVPixelBuffer?
               let attrs = [kCVPixelBufferBytesPerRowAlignmentKey as String: 256] as CFDictionary
@@ -185,53 +256,67 @@ jobs:
               } else { check(false, "packPixelBuffer(image planes)") }
           } else { check(false, "could not create a 420f pixel buffer") }
 
-          // Shutter sequencing: 7 frames before, the photo frame, 7 after.
-          func tiny(_ i: Int) -> DepthBundleFrame {
-              DepthBundleFrame(depth: Data(count: 4), confidence: nil, rows: 1, cols: 1, timestamp: Double(i),
-                               intrinsics: kr, cameraToWorld: kr, trackingState: "normal")
+          // Burst sequencing: N photos, the first one's image is the photo (index 0).
+          func tiny(_ i: Int, rows: Int = 1) -> DepthBundleFrame {
+              DepthBundleFrame(depth: Data(count: 4 * rows), confidence: nil, rows: rows, cols: 1, timestamp: Double(i),
+                               intrinsics: kr, cameraToWorld: DepthBundleFrame.noPose, trackingState: nil)
           }
-          var seq = CaptureSequencer<Int>(framesBefore: 7, framesAfter: 7)
-          var finished: [(stamps: [Double], photoIndex: Int, photo: Int)] = []
+          var burst = PhotoBurst<Int>()
+          check(burst.start(count: 5) && !burst.start(count: 5), "second capture refused while a burst is under way")
+          var steps: [String] = []
           var photoCalls = 0
-          for i in 0..<60 {
-              if i == 3 { check(seq.requestShutter() && !seq.requestShutter(), "second shutter during a capture refused") }
-              if i == 30 { _ = seq.requestShutter() }
-              if i == 50 { _ = seq.requestShutter() }
-              let ev = seq.add(tiny(i), photo: { () -> Int? in photoCalls += 1; return i == 50 ? nil : i })
-              if case .finished(let fr, let pi, let ph) = ev { finished.append((fr.map { $0.timestamp }, pi, ph)) }
-              if case .photoUnavailable = ev { check(i == 50, "photo unavailable reported at frame \(i)") }
+          var done: (stamps: [Double], photoIndex: Int, photo: Int)?
+          for i in 0..<5 {
+              switch burst.add(tiny(i), photo: { () -> Int? in photoCalls += 1; return 40 + i }) {
+              case .next(let taken, let of): steps.append("\(taken)/\(of)")
+              case .finished(let fr, let pi, let ph): done = (fr.map { $0.timestamp }, pi, ph)
+              default: steps.append("other")
+              }
           }
-          check(finished.count == 2 && photoCalls == 3, "two captures finished, photo asked once per shutter (\(finished.count), \(photoCalls))")
-          if finished.count == 2 {
-              check(finished[0].stamps == (0...10).map { Double($0) } && finished[0].photoIndex == 3 && finished[0].photo == 3,
-                    "early shutter: 3 frames before, photo frame 3, 7 after")
-              check(finished[1].stamps == (23...37).map { Double($0) } && finished[1].photoIndex == 7 && finished[1].photo == 30,
-                    "full burst: frames 23 to 37, photo frame 30 at index 7")
-          }
-          check(!seq.isCapturing, "sequencer idle after an unavailable photo")
+          check(steps == ["1/5", "2/5", "3/5", "4/5"], "burst reports progress \(steps)")
+          check(done != nil && done!.stamps == [0, 1, 2, 3, 4] && done!.photoIndex == 0 && done!.photo == 40 && photoCalls == 1,
+                "burst of 5: all depth frames, photo index 0, first photo's image, photo asked once")
+          check(!burst.isCapturing, "burst idle once finished")
+          if case .ignored = burst.add(tiny(9), photo: { 0 }) { check(true, "photo outside a burst ignored") } else { check(false, "photo outside a burst ignored") }
+          check(burst.start(count: 1), "a new burst can start")
+          if case .finished(let fr, 0, 7) = burst.add(tiny(0), photo: { 7 }) { check(fr.count == 1, "burst of 1 finishes at once") }
+          else { check(false, "burst of 1 finishes at once") }
+          _ = burst.start(count: 3)
+          _ = burst.add(tiny(0), photo: { 1 })
+          if case .failed(let why) = burst.add(tiny(1, rows: 2), photo: { 1 }) { check(!burst.isCapturing, "depth size change fails the burst: \(why)") }
+          else { check(false, "depth size change fails the burst") }
+          _ = burst.start(count: 3)
+          if case .failed(let why) = burst.add(nil, photo: { 1 }) { check(!burst.isCapturing, "photo without depth fails the burst: \(why)") }
+          else { check(false, "photo without depth fails the burst") }
+          _ = burst.start(count: 3)
+          if case .photoUnavailable = burst.add(tiny(0), photo: { nil }) { check(!burst.isCapturing, "unreadable first photo reported") }
+          else { check(false, "unreadable first photo reported") }
 
           // Synthetic wound scene through the same path as the app, for the pipeline check.
           let syn = SyntheticCapture()
-          var synSeq = CaptureSequencer<CapturedImagePlanes>(framesBefore: 7, framesAfter: 7)
+          var synBurst = PhotoBurst<CapturedImagePlanes>()
+          _ = synBurst.start(count: 5)
           var synResult: (frames: [DepthBundleFrame], photoIndex: Int, photo: CapturedImagePlanes)?
-          for i in 0..<30 {
-              if i == 10 { _ = synSeq.requestShutter() }
-              if case .finished(let fr, let pi, let ph) = synSeq.add(syn.depthFrame(i), photo: { syn.imagePlanes() }) {
+          for i in 0..<5 {
+              if case .finished(let fr, let pi, let ph) = synBurst.add(syn.depthFrame(i), photo: { syn.imagePlanes() }) {
                   synResult = (fr, pi, ph)
               }
           }
           if let r = synResult {
               let sg = PhotoGeometry(sourceRows: r.photo.rows, sourceCols: r.photo.cols, outSize: 720)
               let synRGBA = DepthBundleWriter.renderPhoto(luma: r.photo.luma, chroma: r.photo.chroma, chromaCols: r.photo.chromaCols,
-                                                     geometry: sg, videoRange: r.photo.videoRange)
+                                                          geometry: sg, videoRange: r.photo.videoRange)
               do {
                   let synJPEG = DepthBundleWriter.jpeg(rgba: synRGBA, size: 720)!
+                  var synExtra = extra
+                  synExtra["burst_photos"] = r.frames.count
                   let zip = try DepthBundleWriter.makeBundle(frames: r.frames, photoIndex: r.photoIndex, geometry: sg,
-                                                             device: ["model_identifier": "ci-synthetic"],
+                                                             device: ["model_identifier": "ci-synthetic", "app_name": "AVF Depth"],
+                                                             extra: synExtra, source: avf,
                                                              photo: (name: "synthetic.jpg", jpeg: synJPEG))
                   try zip.write(to: URL(fileURLWithPath: CommandLine.arguments[3]))
                   try synJPEG.write(to: URL(fileURLWithPath: CommandLine.arguments[4]))
-                  check(r.frames.count == 15 && r.photoIndex == 7, "synthetic wound capture written (\(zip.count) bytes)")
+                  check(r.frames.count == 5 && r.photoIndex == 0, "synthetic AVF wound capture written (\(zip.count) bytes)")
               } catch { check(false, "synthetic capture: \(error)") }
           } else { check(false, "synthetic capture did not finish") }
           exit(failures == 0 ? 0 : 1)
@@ -245,49 +330,60 @@ jobs:
           assert z.testzip() is None, "zip CRC error"
           meta = json.loads(z.read("meta.json"))
           assert meta["format"] == "dshp-depth-bundle" and meta["version"] == 1
-          assert meta["depth_units"] == "m" and meta["depth_size"] == [192, 256]
-          assert meta["capture_image_size"] == [1440, 1920] and meta["capture_api"] == "ARKit"
-          assert meta["depth_source"] == "sceneDepth" and meta["depth_quantization_m"] == 0
+          assert meta["depth_units"] == "m" and meta["depth_size"] == [576, 768], meta["depth_size"]
+          assert meta["capture_image_size"] == [1440, 1920] and meta["capture_api"] == "AVFoundation"
+          assert meta["depth_source"] == "builtInLiDARDepthCamera.photo.unfiltered" and meta["depth_quantization_m"] == 0
           p = meta["photo"]
-          assert p["size"] == [720, 720] and p["source_image_size"] == [1440, 1920]
-          assert p["frame_index"] == 1 and p["exif_orientation"] == 1 and abs(p["timestamp"] - (100 + 1 / 60)) < 1e-9
+          assert p["size"] == [720, 720] and p["source_image_size"] == [1440, 1920] and p["source"] == "AVCapturePhoto.pixelBuffer"
+          assert p["frame_index"] == 0 and p["exif_orientation"] == 1 and abs(p["timestamp"] - 100) < 1e-9
+          assert p["camera_to_world"] is None
           assert p["photo_from_source"] == [[0, -0.5, 719.25], [0.5, 0, -120.25], [0, 0, 1]]
           frames = meta["frames"]
           assert len(frames) == 3
           for i, f in enumerate(frames):
               assert f["index"] == i and f["depth"] == "depth/%03d.npy" % i
+              assert f["confidence"] is None and f["camera_to_world"] is None
+              assert "tracking_state" in f and f["tracking_state"] is None, f
+              assert abs(f["timestamp"] - (100 + 0.3 * i)) < 1e-9
               d = np.load(io.BytesIO(z.read(f["depth"])), allow_pickle=False)
-              assert d.dtype == np.float32 and d.shape == (192, 256), (d.dtype, d.shape)
+              assert d.dtype == np.float32 and d.shape == (576, 768), (d.dtype, d.shape)
               assert np.isnan(d[0, 0]) and d[0, 1] == 0 and d[1, 2] == np.float32(0.123456789)
-              assert d[100, 100] == np.float32(0.25) + np.float32(i) * np.float32(0.001)
-              if i < 2:
-                  c = np.load(io.BytesIO(z.read(f["confidence"])), allow_pickle=False)
-                  assert c.dtype == np.uint8 and c.shape == (192, 256)
-                  assert (c[0, 0], c[0, 1], c[100, 100]) == (0, 1, 2)
-              else:
-                  assert f["confidence"] is None
-              K = np.array(f["intrinsics"])
-              assert K.tolist() == [[1400, 0, 960], [0, 1401, 720], [0, 0, 1]]
-              T = np.array(f["camera_to_world"])
-              assert T.shape == (4, 4) and abs(T[0, 3] - 0.002 * i) < 1e-6 and T[3].tolist() == [0, 0, 0, 1]
-          assert [f["tracking_state"] for f in frames] == ["limited:initializing", "normal", "normal"]
+              assert d[400, 400] == np.float32(0.25) + np.float32(i) * np.float32(0.001)
+              assert np.isnan(d[200, 5]) and d[201, 5] == 0
+              assert np.allclose(f["intrinsics"], [[1400, 0, 959.5], [0, 1400, 719.5], [0, 0, 1]])
+          assert not any(n.startswith("confidence/") for n in z.namelist())
           g = meta["guidance"]
-          assert abs(g["distance_m"] - 0.251) < 1e-6 and g["high_confidence_share"] == 1.0
-          assert abs(g["burst_max_translation_mm"] - 2.0) < 1e-3 and g["all_tracking_normal"] is False
-          assert meta["photo_file"] == "ci.jpg" and meta["device"]["model_identifier"] == "ci"
+          assert set(g) == {"distance_m", "valid_depth_share"}, g
+          c = np.load(io.BytesIO(z.read("depth/000.npy")))[144:432:2, 192:576:2]
+          valid = (np.isfinite(c) & (c > 0)).mean()
+          assert abs(g["valid_depth_share"] - valid) < 1e-9 and 0.6 < valid < 0.7, (g, valid)
+          assert abs(g["distance_m"] - 0.25) < 1e-6
+          for k, v in {"burst_photos": 3, "depth_filtered": False, "depth_data_accuracy": "absolute",
+                       "intrinsic_reference_size": [3024, 4032], "photo_pixel_size": [1440, 1920]}.items():
+              assert meta[k] == v, (k, meta.get(k))
+          assert meta["photo_file"] == "ci.jpg" and meta["device"]["app_name"] == "AVF Depth"
           assert meta["photo_in_bundle"] is True and "ci.jpg" in z.namelist()
           assert z.read("ci.jpg") == open(sys.argv[2], "rb").read(), "photo in the bundle differs from the photo file"
           img = Image.open(sys.argv[2])
           assert img.size == (720, 720) and img.mode == "RGB", (img.size, img.mode)
           a = np.asarray(img).astype(int)
           assert a[380, 569].min() > 60 and a[100, 100].max() < 10, (a[380, 569], a[100, 100])
-          print("bundle and photo OK:", sorted(z.namelist()))
+          print("AVF bundle and photo OK:", sorted(z.namelist()))
+
+          s = zipfile.ZipFile(sys.argv[3])
+          assert s.testzip() is None
+          sm = json.loads(s.read("meta.json"))
+          assert sm["capture_api"] == "AVFoundation" and sm["depth_size"] == [576, 768] and len(sm["frames"]) == 5
+          assert sm["photo"]["frame_index"] == 0 and sm["burst_photos"] == 5
+          assert all(f["camera_to_world"] is None and f["confidence"] is None and f["tracking_state"] is None for f in sm["frames"])
+          assert s.read("synthetic.jpg") == open(sys.argv[4], "rb").read()
+          print("synthetic AVF bundle OK:", len(s.namelist()), "entries,", sum(i.file_size for i in s.infolist()), "bytes")
           PY
           swiftc -O /tmp/dbx/core.swift /tmp/dbx/main.swift -o /tmp/dbx/test
           /tmp/dbx/test /tmp/dbx/ci_depth.zip /tmp/dbx/ci.jpg /tmp/dbx/synthetic_depth.zip /tmp/dbx/synthetic.jpg
           python3 -m venv /tmp/dbx/venv
           /tmp/dbx/venv/bin/pip install -q numpy pillow
-          /tmp/dbx/venv/bin/python /tmp/dbx/check.py /tmp/dbx/ci_depth.zip /tmp/dbx/ci.jpg
+          /tmp/dbx/venv/bin/python /tmp/dbx/check.py /tmp/dbx/ci_depth.zip /tmp/dbx/ci.jpg /tmp/dbx/synthetic_depth.zip /tmp/dbx/synthetic.jpg
 
       - name: Build (unsigned)
         run: |

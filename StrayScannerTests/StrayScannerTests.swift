@@ -2,10 +2,10 @@
 //  StrayScannerTests.swift
 //  StrayScannerTests
 //
-//  3d_exporter Simulator test. The Simulator has no camera or LiDAR, so ARKit reports
-//  "unsupported" there; the test checks the capture screen and the unsupported-device path,
-//  then drives one capture through the real controller with synthetic depth frames and checks
-//  the files it saves. Screenshots and the saved files go to $SIMSHOT_DIR (set by the build
+//  AVF Depth Simulator test. The Simulator has no LiDAR camera, so the app reports
+//  "unsupported" there (without a camera permission prompt); the test checks the capture screen
+//  and the unsupported-device path, then drives photo bursts through the real controller with
+//  synthetic photo depth and checks the files it saves. Screenshots and the saved files go to $SIMSHOT_DIR (set by the build
 //  workflow through TEST_RUNNER_SIMSHOT_DIR) and to the test result attachments.
 //
 
@@ -49,16 +49,19 @@ final class ExporterSimulatorTests: XCTestCase {
         ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).sorted()
     }
 
-    /// One more synthetic capture through the controller; returns the status label once it reads `saved`.
-    private func syntheticCapture(_ controller: RecordSessionViewController, firstFrame: Int,
+    private func statusText(_ controller: RecordSessionViewController) -> String {
+        views(UILabel.self, in: controller.view).compactMap { $0.text }.joined(separator: " | ")
+    }
+
+    /// One more synthetic burst of 5 photos through the controller; returns the status label once it reads `saved`.
+    private func syntheticCapture(_ controller: RecordSessionViewController, firstPhoto: Int,
                                   alreadyRequested: Bool = false, until saved: String) -> String {
         let synthetic = SyntheticCapture()
         if !alreadyRequested {
-            for i in firstFrame..<(firstFrame + 10) { controller.process(depthFrame: synthetic.depthFrame(i), photo: { nil }) }
             XCTAssertTrue(controller.requestCapture())
         }
-        for i in (firstFrame + 10)..<(firstFrame + 30) {
-            controller.process(depthFrame: synthetic.depthFrame(i), photo: { synthetic.imagePlanes() })
+        for i in firstPhoto..<(firstPhoto + 5) {
+            controller.process(photoDepth: synthetic.depthFrame(i), photo: { synthetic.imagePlanes() })
         }
         var status = ""
         for _ in 0..<150 {
@@ -71,6 +74,8 @@ final class ExporterSimulatorTests: XCTestCase {
 
     func testCaptureScreenAndSyntheticCapture() throws {
         CaptureStorage.useAppFolder()
+        LiDARSettings.photosPerCapture = 5
+        LiDARSettings.unfilteredDepth = true
         defer { CaptureStorage.useAppFolder() }
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
@@ -86,27 +91,33 @@ final class ExporterSimulatorTests: XCTestCase {
         let labels = views(UILabel.self, in: controller.view).compactMap { $0.text }
         XCTAssertTrue(labels.contains("Point at the target"), "status label text: \(labels)")
 
-        // ARKit is unsupported in the Simulator: pressing the button must show the app's alert.
+        // The LiDAR camera is missing in the Simulator: pressing the button must show the app's alert.
         let button = try XCTUnwrap(views(RecordButton.self, in: controller.view).first)
         button.buttonPressed()
         wait(1.5)
         snapshot(window, "2_button_in_simulator")
         let alert = controller.presentedViewController as? UIAlertController
         XCTAssertEqual(alert?.title, "Unsupported device")
+        XCTAssertEqual(alert?.message, "This app needs the LiDAR camera (iPhone 12 Pro or later).")
         controller.dismiss(animated: false)
         wait(0.5)
 
-        // One capture through the controller with synthetic frames.
+        // One burst of 5 photos through the controller with synthetic photo depth.
         let docs = try FileManager.default.url(for: .documentDirectory, in: .userDomainMask,
                                                appropriateFor: nil, create: true)
             .appendingPathComponent("captures", isDirectory: true)
         try? FileManager.default.removeItem(at: docs)
         let synthetic = SyntheticCapture()
-        for i in 0..<10 { controller.process(depthFrame: synthetic.depthFrame(i), photo: { nil }) }
+        controller.process(photoDepth: synthetic.depthFrame(0), photo: { synthetic.imagePlanes() })
+        XCTAssertFalse(statusText(controller).contains("Saved"), "a photo outside a burst is ignored")
         XCTAssertTrue(controller.requestCapture())
-        XCTAssertFalse(controller.requestCapture(), "a second press during a capture is ignored")
-        for i in 10..<30 {
-            controller.process(depthFrame: synthetic.depthFrame(i), photo: { synthetic.imagePlanes() })
+        XCTAssertFalse(controller.requestCapture(), "a second press during a burst is ignored")
+        for i in 0..<5 {
+            controller.process(photoDepth: synthetic.depthFrame(i), photo: { synthetic.imagePlanes() })
+            if i == 1 {
+                XCTAssertTrue(statusText(controller).contains("Hold still... 2/5"), statusText(controller))
+                XCTAssertFalse(controller.requestCapture(), "a press in the middle of a burst is ignored")
+            }
         }
 
         var files: [URL] = []
@@ -114,12 +125,12 @@ final class ExporterSimulatorTests: XCTestCase {
         for _ in 0..<150 {
             wait(0.1)
             files = (try? FileManager.default.contentsOfDirectory(at: docs, includingPropertiesForKeys: nil)) ?? []
-            status = views(UILabel.self, in: controller.view).compactMap { $0.text }.joined(separator: " | ")
+            status = statusText(controller)
             if status.contains("Saved #1") { break }
         }
         snapshot(window, "3_after_synthetic_capture")
         XCTAssertTrue(status.contains("Saved #1"), "status label: \(status)")
-        XCTAssertTrue(status.contains("15 frames"), "status label: \(status)")
+        XCTAssertTrue(status.contains("5 photos"), "status label: \(status)")
         XCTAssertEqual(files.filter { $0.pathExtension == "jpg" }.count, 1, "\(files)")
         XCTAssertEqual(files.filter { $0.lastPathComponent.hasSuffix("_depth.zip") }.count, 1, "\(files)")
         // The zip carries a copy of the photo (stored, so its bytes appear as they are).
@@ -128,6 +139,8 @@ final class ExporterSimulatorTests: XCTestCase {
         let zipBytes = try Data(contentsOf: firstZip), jpgBytes = try Data(contentsOf: firstJpg)
         XCTAssertNotNil(zipBytes.range(of: jpgBytes), "the depth zip contains the photo")
         XCTAssertNotNil(zipBytes.range(of: Data(firstJpg.lastPathComponent.utf8)), "under the photo's name")
+        XCTAssertGreaterThan(zipBytes.count, 5 * 768 * 576 * 4, "five 768x576 Float32 depth maps")
+        XCTAssertNotNil(zipBytes.range(of: Data("\"capture_api\" : \"AVFoundation\"".utf8)), "meta.json says AVFoundation")
         XCTAssertTrue(controller.requestCapture(), "a new capture can start once the last one is saved")
         XCTAssertFalse(dismissed)
 
@@ -148,7 +161,7 @@ final class ExporterSimulatorTests: XCTestCase {
         XCTAssertEqual(listing(chosen), [], "the write check leaves nothing behind")
 
         // The shutter was already pressed above ("a new capture can start").
-        status = syntheticCapture(controller, firstFrame: 100, alreadyRequested: true, until: "Saved #2")
+        status = syntheticCapture(controller, firstPhoto: 100, alreadyRequested: true, until: "Saved #2")
         XCTAssertTrue(status.contains("Saved #2 to OneDrive_test"), "status label: \(status)")
         let inChosen = listing(chosen)
         XCTAssertEqual(inChosen.filter { $0.hasSuffix(".jpg") }.count, 1, "\(inChosen)")
@@ -162,7 +175,7 @@ final class ExporterSimulatorTests: XCTestCase {
 
         // The chosen folder has gone: the capture is kept on the iPhone and the screen says so.
         try FileManager.default.removeItem(at: chosen)
-        status = syntheticCapture(controller, firstFrame: 200, until: "Saved #3")
+        status = syntheticCapture(controller, firstPhoto: 200, until: "Saved #3")
         snapshot(window, "4_saved_on_iphone_instead")
         XCTAssertTrue(status.contains("Saved #3 on iPhone, not in OneDrive_test"), "status label: \(status)")
         XCTAssertEqual(listing(docs).count, 4, "\(listing(docs))")
@@ -171,9 +184,17 @@ final class ExporterSimulatorTests: XCTestCase {
         // Settings screen with a folder chosen.
         try FileManager.default.createDirectory(at: chosen, withIntermediateDirectories: true)
         try CaptureStorage.choose(chosen)
-        window.rootViewController = UIHostingController(rootView: SettingsView())
+        let settings = UIHostingController(rootView: SettingsView())
+        window.rootViewController = settings
         wait(1.5)
         snapshot(window, "5_settings")
+        // Scrolled to the end: the "LiDAR photo depth" section.
+        if let scroll = views(UIScrollView.self, in: settings.view).max(by: { $0.contentSize.height < $1.contentSize.height }) {
+            let bottom = scroll.contentSize.height - scroll.bounds.height + scroll.adjustedContentInset.bottom
+            scroll.setContentOffset(CGPoint(x: 0, y: max(-scroll.adjustedContentInset.top, bottom)), animated: false)
+            wait(1)
+        }
+        snapshot(window, "5b_settings_lidar_depth")
         CaptureStorage.useAppFolder()
         window.rootViewController = UIHostingController(rootView: SettingsView())
         wait(1.5)
