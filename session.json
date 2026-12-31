@@ -1,61 +1,12 @@
 {
- "run_id": "52939303909",
- "runner": "macos-15-intel",
- "runner_name": "GitHub Actions 1000000740",
- "started": "2026-12-31T09:25:30Z",
- "ends_by": "2026-12-31T14:55:30Z",
+ "run_id": "52954813952",
+ "runner": "macos-15",
+ "runner_name": "GitHub Actions 1000000760",
+ "started": "2026-12-31T11:16:54Z",
+ "ends_by": "2026-12-31T16:46:52Z",
  "idle_minutes": 45.0,
- "runs": 3,
- "state": "ended",
- "sha": "0ffac3d20338781edb192e0b8f93a7c18fa7bd43",
- "updated": "2026-12-31T10:31:40Z",
- "subject": "Fix a missing line break in centreStats",
- "dir": "runs/003_0ffac3d",
- "ok": true,
- "steps": [
-  {
-   "name": "App icons (green placeholders, generated from the icon set's Contents.json)",
-   "exit": 0,
-   "seconds": 0.1,
-   "log": "01_app_icons_green_placeholders_generated_f.log"
-  },
-  {
-   "name": "Check the AVF Depth controller is in the source",
-   "exit": 0,
-   "seconds": 0.0,
-   "log": "02_check_the_avf_depth_controller_is_in_the.log"
-  },
-  {
-   "name": "Select the newest released Xcode",
-   "exit": 0,
-   "seconds": 0.5,
-   "log": "03_select_the_newest_released_xcode.log"
-  },
-  {
-   "name": "Test the bundle writer on the Mac (format, photo mapping, intrinsics, burst, zip)",
-   "exit": 0,
-   "seconds": 33.3,
-   "log": "04_test_the_bundle_writer_on_the_mac_format.log"
-  },
-  {
-   "name": "Build (unsigned)",
-   "exit": 0,
-   "seconds": 26.5,
-   "log": "05_build_unsigned.log"
-  },
-  {
-   "name": "Rename (so it installs next to 3d_exporter) and package",
-   "exit": 0,
-   "seconds": 0.1,
-   "log": "06_rename_so_it_installs_next_to_3d_exporte.log"
-  },
-  {
-   "name": "Simulator test (capture screen, unsupported-device path, synthetic capture)",
-   "exit": 0,
-   "seconds": 424.0,
-   "log": "08_simulator_test_capture_screen_unsupporte.log"
-  }
- ],
- "seconds": 484.6,
- "reason": "idle"
+ "runs": 0,
+ "state": "idle",
+ "sha": null,
+ "updated": "2026-12-31T11:16:54Z"
 }
