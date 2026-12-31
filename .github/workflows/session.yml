@@ -1,0 +1,220 @@
+# Holds one macOS runner for a working session: runs the steps of build-ipa.yml on the current
+# main, then again on every new push to main, until the session limit or an idle timeout.
+# Each run's logs, test output and .ipa are committed to the ci-results branch
+# (runs/NNN_<sha>/, plus session.json describing the latest run).
+# Stop early with "gh run cancel", or push a commit whose message contains [session-stop].
+name: Mac session (rebuild on every push)
+run-name: Mac session on ${{ inputs.runner || 'macos-26' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: "macOS runner"
+        default: macos-26
+        type: choice
+        options: [macos-26, macos-15, macos-15-intel]
+      idle_minutes:
+        description: "End the session after this many minutes without a new push"
+        default: "45"
+      hours:
+        description: "Session length in hours (GitHub stops hosted jobs at 6)"
+        default: "5.5"
+
+permissions:
+  contents: write
+
+jobs:
+  session:
+    runs-on: ${{ inputs.runner || 'macos-26' }}
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      - name: Rebuild on every push to main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IDLE_MINUTES: ${{ inputs.idle_minutes || '45' }}
+          SESSION_HOURS: ${{ inputs.hours || '5.5' }}
+          RUNNER_LABEL: ${{ inputs.runner || 'macos-26' }}
+        run: |
+          python3 -m venv /tmp/session-venv
+          /tmp/session-venv/bin/pip install -q pyyaml
+          /tmp/session-venv/bin/python -u - <<'PY'
+          import datetime, glob, json, os, re, shutil, subprocess, sys, time
+          import yaml
+
+          WS = os.getcwd()
+          RES = "/tmp/ci-results"
+          start = time.time()
+          deadline = start + float(os.environ["SESSION_HOURS"]) * 3600
+          idle_s = float(os.environ["IDLE_MINUTES"]) * 60
+          repo = os.environ["GITHUB_REPOSITORY"]
+          url = f"https://x-access-token:{os.environ['GH_TOKEN']}@github.com/{repo}.git"
+
+          def now():
+              return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+          def git(*args, cwd=RES, check=True):
+              r = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True)
+              if check and r.returncode:
+                  raise RuntimeError(f"git {args[0]} failed: {r.stderr.strip()[-300:]}")
+              return r
+
+          if subprocess.run(["git", "clone", "-q", "--depth", "1", "--branch", "ci-results", url, RES],
+                            capture_output=True).returncode:
+              os.makedirs(RES, exist_ok=True)
+              git("init", "-q", "-b", "ci-results")
+              git("remote", "add", "origin", url)
+          git("config", "user.name", "github-actions[bot]")
+          git("config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com")
+
+          session = {"run_id": os.environ["GITHUB_RUN_ID"], "runner": os.environ["RUNNER_LABEL"],
+                     "runner_name": os.environ.get("RUNNER_NAME"), "started": now(),
+                     "ends_by": datetime.datetime.fromtimestamp(deadline, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                     "idle_minutes": float(os.environ["IDLE_MINUTES"]), "runs": 0}
+
+          def publish(message, **state):
+              session.update(state, updated=now())
+              with open(os.path.join(RES, "session.json"), "w") as f:
+                  json.dump(session, f, indent=1)
+              git("add", "-A")
+              if git("diff", "--cached", "--quiet", check=False).returncode == 0:
+                  return
+              git("commit", "-q", "-m", message)
+              for attempt in range(4):
+                  if git("push", "-q", "origin", "HEAD:ci-results", check=False).returncode == 0:
+                      return
+                  time.sleep(5 * (attempt + 1))
+              print("::warning::could not push results")
+
+          def remote_main():
+              r = git("ls-remote", "origin", "refs/heads/main", cwd=WS, check=False)
+              return r.stdout.split()[0] if r.returncode == 0 and r.stdout.strip() else None
+
+          def run_steps(run_dir):
+              wf = yaml.safe_load(open(os.path.join(WS, ".github/workflows/build-ipa.yml")))
+              results, ok = [], True
+              for i, step in enumerate(wf["jobs"]["build"]["steps"]):
+                  if "run" not in step:
+                      continue
+                  name = step.get("name", f"step {i}")
+                  slug = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")[:40]
+                  log_path = os.path.join(run_dir, f"{i:02d}_{slug}.log")
+                  script = os.path.join("/tmp", f"session_step_{i}.sh")
+                  with open(script, "w") as f:
+                      f.write(step["run"])
+                  print(f"::group::{name}", flush=True)
+                  t0 = time.time()
+                  env = dict(os.environ, **{k: str(v) for k, v in (step.get("env") or {}).items()})
+                  with open(log_path, "w") as log:
+                      p = subprocess.Popen(["bash", "--noprofile", "--norc", "-eo", "pipefail", script], cwd=WS, env=env,
+                                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+                      for line in p.stdout:
+                          sys.stdout.write(line)
+                          log.write(line)
+                      code = p.wait()
+                  print("::endgroup::", flush=True)
+                  results.append({"name": name, "exit": code, "seconds": round(time.time() - t0, 1), "log": os.path.basename(log_path)})
+                  print(f"{'ok  ' if code == 0 else 'FAIL'} {name} ({results[-1]['seconds']} s)", flush=True)
+                  if code != 0:
+                      ok = False
+                      break
+              return ok, results
+
+          last_sha, last_done = None, time.time()
+          publish("session started", state="idle", sha=None)
+          while True:
+              if time.time() > deadline - 20 * 60:
+                  publish("session ended (time limit)", state="ended", reason="time limit")
+                  break
+              if time.time() - last_done > idle_s:
+                  publish("session ended (idle)", state="ended", reason="idle")
+                  break
+              sha = remote_main()
+              if not sha or sha == last_sha:
+                  time.sleep(15)
+                  continue
+              time.sleep(20)                       # let a burst of pushes settle
+              if remote_main() != sha:
+                  continue
+              git("fetch", "-q", "--depth", "1", "origin", "main", cwd=WS)
+              git("reset", "-q", "--hard", "FETCH_HEAD", cwd=WS)
+              sha = git("rev-parse", "HEAD", cwd=WS).stdout.strip()
+              subject = git("log", "-1", "--format=%s", cwd=WS).stdout.strip()
+              if "[session-stop]" in git("log", "-1", "--format=%B", cwd=WS).stdout:
+                  publish("session ended ([session-stop])", state="ended", reason="[session-stop]", sha=sha)
+                  break
+              last_sha = sha
+              session["runs"] += 1
+              n = session["runs"]
+              rel = f"runs/{n:03d}_{sha[:7]}"
+              run_dir = os.path.join(RES, rel)
+              os.makedirs(run_dir, exist_ok=True)
+              # Outputs of the previous run that the build steps would trip over (mkdir Payload, zip -r, xcresult).
+              for path in [os.path.join(WS, "Payload"), "/tmp/dbx"]:
+                  shutil.rmtree(path, ignore_errors=True)
+              if os.path.exists(os.path.join(WS, "avf_depth.ipa")):
+                  os.remove(os.path.join(WS, "avf_depth.ipa"))
+              shutil.rmtree("/tmp/simout", ignore_errors=True)
+              publish(f"run {n} started on {sha[:7]}", state="running", sha=sha, subject=subject, dir=rel, ok=None, steps=None)
+              t0 = time.time()
+              ok, steps = run_steps(run_dir)
+              for pattern in ["/tmp/dbx/synthetic_depth.zip", "/tmp/dbx/synthetic.jpg", "/tmp/simout/*.png",
+                              "/tmp/simout/simulator_*", "/tmp/simout/xcodebuild-test.log", os.path.join(WS, "avf_depth.ipa")]:
+                  for f in glob.glob(pattern):
+                      shutil.copy(f, run_dir)
+              status = {"sha": sha, "subject": subject, "ok": ok, "steps": steps, "seconds": round(time.time() - t0, 1),
+                        "finished": now()}
+              with open(os.path.join(run_dir, "status.json"), "w") as f:
+                  json.dump(status, f, indent=1)
+              shutil.rmtree("/tmp/last-run", ignore_errors=True)
+              shutil.copytree(run_dir, "/tmp/last-run")
+              publish(f"run {n} {'passed' if ok else 'failed'} on {sha[:7]}", state="idle", ok=ok, steps=steps,
+                      seconds=status["seconds"])
+              last_done = time.time()
+          PY
+
+      # A cancelled run is killed before the driver can publish "ended"; record it here so
+      # session.json never shows a dead session as idle.
+      - name: Mark the session ended
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          python3 - <<'PY'
+          import datetime, json, os, subprocess, time
+          repo = os.environ["GITHUB_REPOSITORY"]
+          token = os.environ["GH_TOKEN"]
+          url = "https://x-access-token:" + token + "@github.com/" + repo + ".git"
+          d = "/tmp/ci-results-final"
+          if subprocess.run(["git", "clone", "-q", "--depth", "1", "--branch", "ci-results", url, d]).returncode:
+              raise SystemExit(0)
+          path = os.path.join(d, "session.json")
+          s = json.load(open(path)) if os.path.exists(path) else {}
+          if str(s.get("run_id")) != os.environ["GITHUB_RUN_ID"] or s.get("state") == "ended":
+              raise SystemExit(0)
+          s.update(state="ended", reason="job " + os.environ["JOB_STATUS"],
+                   updated=datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+          json.dump(s, open(path, "w"), indent=1)
+          def git(*a):
+              return subprocess.run(["git", *a], cwd=d).returncode
+          git("config", "user.name", "github-actions[bot]")
+          git("config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com")
+          git("commit", "-q", "-am", "session ended (" + os.environ["JOB_STATUS"] + ")")
+          for attempt in range(3):
+              if git("push", "-q", "origin", "HEAD:ci-results") == 0:
+                  break
+              git("pull", "-q", "--rebase", "origin", "ci-results")
+              time.sleep(3)
+          PY
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: last-run
+          path: /tmp/last-run
+          if-no-files-found: ignore
