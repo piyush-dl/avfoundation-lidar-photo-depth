@@ -1,0 +1,51 @@
+{
+ "sha": "01e0be76d796638b5987d4e6dd0296475cd49046",
+ "subject": "ARKit reference pass after the AVF close-up",
+ "ok": true,
+ "steps": [
+  {
+   "name": "App icons (green placeholders, generated from the icon set's Contents.json)",
+   "exit": 0,
+   "seconds": 0.1,
+   "log": "01_app_icons_green_placeholders_generated_f.log"
+  },
+  {
+   "name": "Check the AVF Depth controller is in the source",
+   "exit": 0,
+   "seconds": 0.0,
+   "log": "02_check_the_avf_depth_controller_is_in_the.log"
+  },
+  {
+   "name": "Select the newest released Xcode",
+   "exit": 0,
+   "seconds": 4.2,
+   "log": "03_select_the_newest_released_xcode.log"
+  },
+  {
+   "name": "Test the bundle writer on the Mac (format, photo mapping, intrinsics, burst, close-up, zip)",
+   "exit": 0,
+   "seconds": 25.6,
+   "log": "04_test_the_bundle_writer_on_the_mac_format.log"
+  },
+  {
+   "name": "Build (unsigned)",
+   "exit": 0,
+   "seconds": 37.9,
+   "log": "05_build_unsigned.log"
+  },
+  {
+   "name": "Rename (so it installs next to 3d_exporter) and package",
+   "exit": 0,
+   "seconds": 0.2,
+   "log": "06_rename_so_it_installs_next_to_3d_exporte.log"
+  },
+  {
+   "name": "Simulator test (capture screen, unsupported-device path, synthetic capture and close-up)",
+   "exit": 0,
+   "seconds": 224.9,
+   "log": "08_simulator_test_capture_screen_unsupporte.log"
+  }
+ ],
+ "seconds": 293.0,
+ "finished": "2026-12-31T15:02:59Z"
+}
