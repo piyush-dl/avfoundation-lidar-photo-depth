@@ -1,12 +1,12 @@
 {
- "run_id": "52939291326",
- "runner": "macos-26",
- "runner_name": "GitHub Actions 1000000738",
- "started": "2026-12-31T09:25:25Z",
- "ends_by": "2026-12-31T14:55:25Z",
+ "run_id": "52939303909",
+ "runner": "macos-15-intel",
+ "runner_name": "GitHub Actions 1000000740",
+ "started": "2026-12-31T09:25:30Z",
+ "ends_by": "2026-12-31T14:55:30Z",
  "idle_minutes": 45.0,
  "runs": 0,
  "state": "idle",
  "sha": null,
- "updated": "2026-12-31T09:25:25Z"
+ "updated": "2026-12-31T09:25:30Z"
 }
