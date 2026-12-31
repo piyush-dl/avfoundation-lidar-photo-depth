@@ -1,0 +1,106 @@
+Command line invocation:
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/xcodebuild test -workspace StrayScanner.xcworkspace -scheme StrayScanner -destination id=5BE88E82-DDE6-4997-8300-42700B0FD914 -derivedDataPath build-sim -resultBundlePath /tmp/simout/tests.xcresult CODE_SIGNING_ALLOWED=NO IPHONEOS_DEPLOYMENT_TARGET=18.6
+
+Build settings from command line:
+    CODE_SIGNING_ALLOWED = NO
+    IPHONEOS_DEPLOYMENT_TARGET = 18.6
+
+Writing result bundle at path:
+	/tmp/simout/tests.xcresult
+
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:5BE88E82-DDE6-4997-8300-42700B0FD914, OS:26.5, name:iPhone 17 Pro Max }
+{ platform:iOS Simulator, arch:x86_64, id:5BE88E82-DDE6-4997-8300-42700B0FD914, OS:26.5, name:iPhone 17 Pro Max }
+ComputePackagePrebuildTargetDependencyGraph
+
+Prepare packages
+
+CreateBuildRequest
+
+SendProjectDescription
+
+CreateBuildOperation
+
+ComputeTargetDependencyGraph
+note: Building targets in dependency order
+note: Target dependency graph (3 targets)
+    Target 'StrayScannerTests' in project 'StrayScanner'
+        ➜ Explicit dependency on target 'StrayScanner' in project 'StrayScanner'
+    Target 'StrayScanner' in project 'StrayScanner'
+        ➜ Implicit dependency on target 'Pods-StrayScanner' in project 'Pods' via file 'Pods_StrayScanner.framework' in build phase 'Link Binary'
+    Target 'Pods-StrayScanner' in project 'Pods' (no dependencies)
+
+GatherProvisioningInputs
+
+CreateBuildDescription
+
+ClangStatCache /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk /Users/runner/work/avfoundation-lidar-photo-depth/avfoundation-lidar-photo-depth/build-sim/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache
+    cd /Users/runner/work/avfoundation-lidar-photo-depth/avfoundation-lidar-photo-depth
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -o /Users/runner/work/avfoundation-lidar-photo-depth/avfoundation-lidar-photo-depth/build-sim/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache
+
+Validate /Users/runner/work/avfoundation-lidar-photo-depth/avfoundation-lidar-photo-depth/build-sim/Build/Products/Debug-iphonesimulator/StrayScanner.app (in target 'StrayScanner' from project 'StrayScanner')
+    cd /Users/runner/work/avfoundation-lidar-photo-depth/avfoundation-lidar-photo-depth
+    builtin-validationUtility /Users/runner/work/avfoundation-lidar-photo-depth/avfoundation-lidar-photo-depth/build-sim/Build/Products/Debug-iphonesimulator/StrayScanner.app -shallow-bundle -infoplist-subpath Info.plist
+
+relative url: file:///Users/runner/Library/Developer/CoreSimulator/Devices/5BE88E82-DDE6-4997-8300-42700B0FD914/data/Containers/Data/Application/2134CE35-47B7-4B6A-B434-B74665D37D50/Documents/
+Test Suite 'All tests' started at 2026-12-31 15:10:20.121.
+Test Suite 'StrayScannerTests.xctest' started at 2026-12-31 15:10:20.122.
+Test Suite 'ExporterSimulatorTests' started at 2026-12-31 15:10:20.122.
+Test Case '-[StrayScannerTests.ExporterSimulatorTests testCaptureScreenAndSyntheticCapture]' started.
+2026-12-31 15:10:20.156875+0000 StrayScanner[20604:63321] [] <<<< FigCaptureSourceSimulator >>>> signalled err=-12784 at <>:259
+2026-12-31 15:10:20.158064+0000 StrayScanner[20604:63321] [] <<<< FigCaptureSourceSimulator >>>> signalled err=-12784 at <>:259
+2026-12-31 15:10:20.158306+0000 StrayScanner[20604:63321] [] <<<< FormatDescription >>>> signalled err=-12710 at <>:1002
+2026-12-31 15:10:20.158443+0000 StrayScanner[20604:63321] [] (Fig) signalled err=-12710 at <>:601
+2026-12-31 15:10:20.159241+0000 StrayScanner[20604:63321] [] <<<< FormatDescription >>>> signalled err=-12710 at <>:1002
+2026-12-31 15:10:20.159409+0000 StrayScanner[20604:63321] [] (Fig) signalled err=-12710 at <>:601
+2026-12-31 15:10:20.160071+0000 StrayScanner[20604:63321] [] <<<< FormatDescription >>>> signalled err=-12710 at <>:1002
+2026-12-31 15:10:20.160220+0000 StrayScanner[20604:63321] [] (Fig) signalled err=-12710 at <>:601
+2026-12-31 15:10:20.160364+0000 StrayScanner[20604:63321] [] <<<< FigCaptureSourceSimulator >>>> signalled err=-12784 at <>:259
+2026-12-31 15:10:20.623870+0000 StrayScanner[20604:63321] [] <<<< FigCaptureSourceSimulator >>>> signalled err=-12784 at <>:259
+2026-12-31 15:10:20.673467+0000 StrayScanner[20604:63321] [] <<<< FigCaptureSessionSimulator >>>> signalled err=-12782 at <>:297
+The LiDAR camera is not available.
+2026-12-31 15:10:28.637948+0000 StrayScanner[20604:63321] AVFDepth: marked on photo depth: centre (1127.5, 635.5) px, 25.5 cm away, radius 12.1 mm (67 px)
+2026-12-31 15:10:28.660651+0000 StrayScanner[20604:63321] AVFDepth: close-up update 1: no depth, covered 0%, tracked false, in view false, good depth -
+2026-12-31 15:10:28.990343+0000 StrayScanner[20604:63321] AVFDepth: close-up update 16: 20.7 cm, covered 0%, tracked true, in view true, good depth 100%
+2026-12-31 15:10:29.322681+0000 StrayScanner[20604:63321] AVFDepth: close-up update 31: 15.9 cm, covered 0%, tracked true, in view true, good depth 100%
+2026-12-31 15:10:30.565146+0000 StrayScanner[20604:63321] AVFDepth: close-up step ended: coverage, 43 depth frames
+2026-12-31 15:10:30.566022+0000 StrayScanner[20604:63321] AVFDepth: ARKit pass starting (simulated)
+2026-12-31 15:10:30.585316+0000 StrayScanner[20604:63321] AVFDepth: ARKit pass: 1 frames, 1 kept, 12.0 cm, tracking normal, back reached false, video 0 frames
+2026-12-31 15:10:31.960818+0000 StrayScanner[20604:63321] AVFDepth: ARKit pass: 61 frames, 11 kept, 20.7 cm, tracking normal, back reached false, video 0 frames
+2026-12-31 15:10:33.100742+0000 StrayScanner[20604:63321] AVFDepth: ARKit pass: 121 frames, 21 kept, 22.8 cm, tracking normal, back reached true, video 0 frames
+2026-12-31 15:10:35.625015+0000 StrayScanner[20604:63321] AVFDepth: ARKit pass: 181 frames, 31 kept, 18.5 cm, tracking normal, back reached true, video 0 frames
+2026-12-31 15:10:36.807725+0000 StrayScanner[20604:63321] AVFDepth: ARKit pass: 241 frames, 41 kept, 14.2 cm, tracking normal, back reached true, video 0 frames
+2026-12-31 15:10:37.828552+0000 StrayScanner[20604:63321] AVFDepth: ARKit pass ended: distance_reached, 48 depth frames kept of 288, video 0 frames, tracking ["normal": 288]
+2026-12-31 15:10:39.717661+0000 StrayScanner[20604:63955] AVFDepth: saved cap_20261231_151027_998: 33971904 bytes, closeup_step recorded, 43 close-up frames, video 0 bytes, arkit_reference_step recorded, 48 ARKit frames, ARKit video 0 bytes
+2026-12-31 15:10:41.444791+0000 StrayScanner[20604:63321] AVFDepth: close-up step ended: skipped, 0 depth frames
+2026-12-31 15:10:42.178441+0000 StrayScanner[20604:63955] AVFDepth: saved cap_20261231_151041_443: 8862765 bytes, closeup_step skipped, 0 close-up frames, video 0 bytes, arkit_reference_step no_closeup, 0 ARKit frames, ARKit video 0 bytes
+2026-12-31 15:10:43.231327+0000 StrayScanner[20604:63321] AVFDepth: close-up step ended: skipped, 0 depth frames
+2026-12-31 15:10:44.201822+0000 StrayScanner[20604:63959] AVFDepth: saved cap_20261231_151043_230: 8862766 bytes, closeup_step skipped, 0 close-up frames, video 0 bytes, arkit_reference_step no_closeup, 0 ARKit frames, ARKit video 0 bytes
+Could not save to OneDrive_test: the folder is no longer available; choose it again in Settings
+2026-12-31 15:10:46.768905+0000 StrayScanner[20604:63955] AVFDepth: saved cap_20261231_151045_735: 8862762 bytes, closeup_step off, 0 close-up frames, video 0 bytes, arkit_reference_step no_closeup, 0 ARKit frames, ARKit video 0 bytes
+2026-12-31 15:10:48.061277+0000 StrayScanner[20604:63321] AVFDepth: marked on photo depth: centre (1127.5, 635.5) px, 25.5 cm away, radius 12.1 mm (67 px)
+2026-12-31 15:10:48.084999+0000 StrayScanner[20604:63321] AVFDepth: close-up update 1: 25.5 cm, covered 0%, tracked true, in view true, good depth 100%
+2026-12-31 15:10:48.494652+0000 StrayScanner[20604:63321] AVFDepth: close-up update 16: 20.7 cm, covered 0%, tracked true, in view true, good depth 100%
+2026-12-31 15:10:49.024282+0000 StrayScanner[20604:63321] AVFDepth: close-up update 31: 15.9 cm, covered 0%, tracked true, in view true, good depth 100%
+2026-12-31 15:10:49.371626+0000 StrayScanner[20604:63321] AVFDepth: close-up step ended: coverage, 43 depth frames
+2026-12-31 15:10:49.375164+0000 StrayScanner[20604:63321] AVFDepth: ARKit pass starting (simulated)
+2026-12-31 15:10:49.395856+0000 StrayScanner[20604:63321] AVFDepth: ARKit pass: 1 frames, 1 kept, 12.0 cm, tracking normal, back reached false, video 0 frames
+2026-12-31 15:10:49.593604+0000 StrayScanner[20604:63321] AVFDepth: ARKit pass ended: skipped, 2 depth frames kept of 10, video 0 frames, tracking ["normal": 10]
+2026-12-31 15:10:50.940759+0000 StrayScanner[20604:63959] AVFDepth: saved cap_20261231_151048_059: 22109994 bytes, closeup_step recorded, 43 close-up frames, video 0 bytes, arkit_reference_step skipped, 0 ARKit frames, ARKit video 0 bytes
+Test Case '-[StrayScannerTests.ExporterSimulatorTests testCaptureScreenAndSyntheticCapture]' passed (37.605 seconds).
+Test Suite 'ExporterSimulatorTests' passed at 2026-12-31 15:10:57.729.
+	 Executed 1 test, with 0 failures (0 unexpected) in 37.605 (37.607) seconds
+Test Suite 'StrayScannerTests.xctest' passed at 2026-12-31 15:10:57.730.
+	 Executed 1 test, with 0 failures (0 unexpected) in 37.605 (37.609) seconds
+Test Suite 'All tests' passed at 2026-12-31 15:10:57.732.
+	 Executed 1 test, with 0 failures (0 unexpected) in 37.605 (37.611) seconds
+2026-12-31 15:11:02.088 xcodebuild[18192:55768] [MT] IDETestOperationsObserverDebug: 142.513 elapsed -- Testing started completed.
+2026-12-31 15:11:02.090 xcodebuild[18192:55768] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-31 15:11:02.090 xcodebuild[18192:55768] [MT] IDETestOperationsObserverDebug: 142.513 sec, +142.513 sec -- end
+
+Test session results, code coverage, and logs:
+	/tmp/simout/tests.xcresult
+
+** TEST SUCCEEDED **
+
+Testing started
