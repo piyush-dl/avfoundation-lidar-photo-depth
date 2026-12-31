@@ -6,9 +6,9 @@
  "ends_by": "2026-12-31T16:46:52Z",
  "idle_minutes": 45.0,
  "runs": 2,
- "state": "idle",
+ "state": "ended",
  "sha": "5b6e604dedc7fd8d3b602769583b1fc5fbd69277",
- "updated": "2026-12-31T11:24:35Z",
+ "updated": "2026-12-31T12:09:46Z",
  "subject": "WoundTracker: cast Vision results to VNDetectedObjectObservation",
  "dir": "runs/002_5b6e604",
  "ok": true,
@@ -56,5 +56,6 @@
    "log": "08_simulator_test_capture_screen_unsupporte.log"
   }
  ],
- "seconds": 270.7
+ "seconds": 270.7,
+ "reason": "idle"
 }
