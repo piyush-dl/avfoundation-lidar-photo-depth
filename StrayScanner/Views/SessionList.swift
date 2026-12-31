@@ -152,6 +152,7 @@ struct SettingsView: View {
     @AppStorage(LiDARSettings.unfilteredKey) private var unfiltered = true
     @AppStorage(LiDARSettings.photosKey) private var photos = LiDARSettings.defaultPhotos
     @AppStorage(CloseupSetting.key) private var closeupOn = true
+    @AppStorage(ArkitReferenceSetting.key) private var arkitOn = true
     @State private var folderName = CaptureStorage.chosenFolderName
     @State private var picking = false
     @State private var message: String?
@@ -217,6 +218,9 @@ struct SettingsView: View {
                 Section {
                     Toggle("Close-up after each photo", isOn: $closeupOn)
                         .accessibilityIdentifier("closeupToggle")
+                    Toggle("ARKit reference pass", isOn: $arkitOn)
+                        .accessibilityIdentifier("arkitReferenceToggle")
+                        .disabled(!closeupOn)
                 } header: {
                     Text("Close-up step")
                 } footer: {
@@ -226,6 +230,11 @@ struct SettingsView: View {
                     streamed LiDAR depth (unfiltered, about 15 a second) and a short video until the wound \
                     is covered (or about 8 seconds), then saves everything in the same depth zip. Tap Skip \
                     to save the photos alone, or Done to stop early.
+
+                    ARKit reference pass: after a close-up, the app switches to ARKit. Move back to about \
+                    25 cm, then slowly in to about 12 cm and hold. ARKit depth, poses and video of the same \
+                    scene go into the zip, so the PC can give the close-up ARKit poses. Keep the scene still \
+                    until it ends. Skip leaves the pass out.
                     """)
                 }
             }

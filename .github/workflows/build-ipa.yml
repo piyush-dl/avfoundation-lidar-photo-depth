@@ -296,6 +296,7 @@ jobs:
           // rules with the wound centre a 2D tracker would report, and the close-up in the bundle.
           let cs = SyntheticCapture()
           var closeupForSynthetic: CloseupRecording?
+          var arkitForSynthetic: ArkitReferenceRecording?
           let stream0 = cs.approachFrame(0, at: 0.2)
           check(stream0.rows == 240 && stream0.cols == 320 && stream0.confidence == nil, "synthetic stream frame 320x240, no confidence")
           if let fg = FrameGeometry(stream0, imageRows: 1440, imageCols: 1920) {
@@ -410,6 +411,67 @@ jobs:
               empty.circles = []
               check((try? DepthBundleWriter.makeBundle(frames: frames, photoIndex: 0, geometry: g, device: [:], source: avf, closeup: empty)) == nil,
                     "a close-up without frames is refused")
+
+              // ARKit reference pass (60 frames a second): back from 13 to 25 cm in 1.5 s, slowly in to 12 cm
+              // in 3 s, then hold. It stops 0.5 s after the distance first reaches 13 cm (frame 257 -> 287).
+              var ap = ArkitReferencePass()
+              var apStop: ArkitReferencePass.Stop?
+              var k = 0
+              while k < 800 && apStop == nil {
+                  let d = k < 90 ? 0.13 + 0.12 * Double(k) / 90 : max(0.12, 0.25 - 0.13 * Double(k - 90) / 180)
+                  apStop = ap.add(cs.arkitFrame(k, at: d)).stop
+                  k += 1
+              }
+              check(apStop == .distanceReached && ap.reachedBack && (285...290).contains(ap.seen),
+                    "ARKit pass: back to 25 cm, in to 12 cm, hold -> distance_reached after \(ap.seen) frames (expected about 288)")
+              check(ap.frames.count == (ap.seen + 5) / 6 && ap.frames.allSatisfy { $0.rows == 192 && $0.cols == 256 && $0.confidence != nil },
+                    "ARKit pass keeps every 6th frame: \(ap.frames.count) of \(ap.seen)")
+              check(abs(ap.minDistance - 0.12) < 0.003 && abs(ap.maxDistance - 0.25) < 0.003,
+                    String(format: "ARKit pass distances %.3f to %.3f m", ap.minDistance, ap.maxDistance))
+              check(ap.add(cs.arkitFrame(900, at: 0.12)).stop == .distanceReached && ap.seen == k, "frames after the stop are ignored")
+              // Close the whole time (never moved back): no distance stop, time_limit after 12 s.
+              var stay = ArkitReferencePass()
+              var n2 = 0
+              while n2 < 800 && stay.stop == nil { _ = stay.add(cs.arkitFrame(n2, at: 0.12)); n2 += 1 }
+              check(stay.stop == .timeLimit && !stay.reachedBack && stay.seen == 721, "never moved back: time_limit after \(stay.seen) frames (expected 721)")
+              // Tracking not normal: the back and near distances do not count.
+              var limited = ArkitReferencePass()
+              var n3 = 0
+              while n3 < 800 && limited.stop == nil {
+                  var fr = cs.arkitFrame(n3, at: n3 < 90 ? 0.25 : 0.12)
+                  fr.trackingState = "limited:initializing"
+                  _ = limited.add(fr)
+                  n3 += 1
+              }
+              check(limited.stop == .timeLimit && !limited.reachedBack, "limited tracking does not count toward the stop rule")
+
+              var arec = ArkitReferenceRecording(pass: ap, stopReason: "distance_reached", imageRows: 1440, imageCols: 1920)
+              arec.secondsAfterCloseup = 1.25
+              arec.info["ar_frames_seen"] = ap.seen
+              let fakeARVideo = Data((0..<4000).map { UInt8(($0 * 7) % 253) })
+              arec.video = CloseupVideo(name: "arkit/video.mp4", data: fakeARVideo, timestamps: [3000, 3000.0333, 3000.0667], rows: 1440, cols: 1920)
+              arec.videoPoses = [0.13, 0.131, 0.132].map { [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, $0], [0, 0, 0, 1]] }
+              arec.videoIntrinsics = Array(repeating: cs.intrinsics, count: 3)
+              arec.videoTracking = ["limited:initializing", "normal", nil]
+              arkitForSynthetic = arec
+              do {
+                  let z = try DepthBundleWriter.makeBundle(frames: frames, photoIndex: 0, geometry: g, device: [:], source: avf,
+                                                           closeup: rec, arkit: arec)
+                  check(z.range(of: fakeARVideo) != nil && z.range(of: Data("arkit/confidence/000.npy".utf8)) != nil,
+                        "the ARKit pass (depth, confidence, video) is stored in the zip")
+              } catch { check(false, "bundle with ARKit pass: \(error)") }
+              var badPoses = arec
+              badPoses.videoPoses.removeLast()
+              check((try? DepthBundleWriter.makeBundle(frames: frames, photoIndex: 0, geometry: g, device: [:], source: avf, closeup: rec, arkit: badPoses)) == nil,
+                    "ARKit video poses that do not match its frames are refused")
+              var badAR = arec
+              badAR.frames[2].cols = 100
+              check((try? DepthBundleWriter.makeBundle(frames: frames, photoIndex: 0, geometry: g, device: [:], source: avf, closeup: rec, arkit: badAR)) == nil,
+                    "ARKit frames of different sizes are refused")
+              var emptyAR = arec
+              emptyAR.frames = []
+              check((try? DepthBundleWriter.makeBundle(frames: frames, photoIndex: 0, geometry: g, device: [:], source: avf, closeup: rec, arkit: emptyAR)) == nil,
+                    "an ARKit pass without frames is refused")
           } else { check(false, "marking the synthetic wound") }
           // Synthetic wound scene through the same path as the app, for the pipeline check.
           let syn = SyntheticCapture()
@@ -430,11 +492,12 @@ jobs:
                   var synExtra = extra
                   synExtra["burst_photos"] = r.frames.count
                   synExtra["closeup_step"] = closeupForSynthetic == nil ? "time_limit" : "recorded"
+                  synExtra["arkit_reference_step"] = arkitForSynthetic == nil ? "no_closeup" : "recorded"
                   let zip = try DepthBundleWriter.makeBundle(frames: r.frames, photoIndex: r.photoIndex, geometry: sg,
                                                              device: ["model_identifier": "ci-synthetic", "app_name": "AVF Depth"],
                                                              extra: synExtra, source: avf,
                                                              photo: (name: "synthetic.jpg", jpeg: synJPEG),
-                                                             closeup: closeupForSynthetic)
+                                                             closeup: closeupForSynthetic, arkit: arkitForSynthetic)
                   try zip.write(to: URL(fileURLWithPath: CommandLine.arguments[3]))
                   try synJPEG.write(to: URL(fileURLWithPath: CommandLine.arguments[4]))
                   check(r.frames.count == 5 && r.photoIndex == 0, "synthetic AVF wound capture written (\(zip.count) bytes)")
@@ -484,6 +547,7 @@ jobs:
               assert meta[k] == v, (k, meta.get(k))
           assert meta["photo_file"] == "ci.jpg" and meta["device"]["app_name"] == "AVF Depth"
           assert meta["photo_in_bundle"] is True and "ci.jpg" in z.namelist()
+          assert "arkit_reference" not in meta and not any(n.startswith("arkit/") for n in z.namelist())
           assert z.read("ci.jpg") == open(sys.argv[2], "rb").read(), "photo in the bundle differs from the photo file"
           img = Image.open(sys.argv[2])
           assert img.size == (720, 720) and img.mode == "RGB", (img.size, img.mode)
@@ -533,6 +597,37 @@ jobs:
           assert all(b > a for a, b in zip(ts, ts[1:]))
           assert not any(n.startswith("closeup/confidence/") for n in s.namelist())
           print("synthetic close-up OK:", len(cf), "frames, coverage", c["coverage"], "closest", round(c["min_distance_m"], 4), "m")
+
+          assert sm["arkit_reference_step"] == "recorded", sm.get("arkit_reference_step")
+          a = sm["arkit_reference"]
+          assert a["stop_reason"] == "distance_reached" and a["depth_size"] == [192, 256] and a["image_size"] == [1440, 1920], a["stop_reason"]
+          assert "ARKit" in a["world"] and abs(a["seconds_after_closeup"] - 1.25) < 1e-9 and a["ar_frames_seen"] > 280
+          assert abs(a["min_distance_m"] - 0.12) < 0.003 and abs(a["max_distance_m"] - 0.25) < 0.003
+          assert a["settings"] == {"depth_step": 6, "video_step": 2, "back_distance_m": 0.22, "near_distance_m": 0.13,
+                                   "hold_seconds": 0.5, "max_seconds": 12}, a["settings"]
+          av = a["video"]
+          assert av["file"] == "arkit/video.mp4" and av["codec"] == "hevc" and av["size"] == [1440, 1920] and av["rotation_deg"] == 90
+          assert len(av["frame_timestamps"]) == len(av["frame_camera_to_world"]) == len(av["frame_intrinsics"]) == 3
+          assert av["frame_tracking_state"] == ["limited:initializing", "normal", None], av["frame_tracking_state"]
+          assert abs(av["frame_camera_to_world"][1][2][3] - 0.131) < 1e-12
+          assert s.read("arkit/video.mp4") == bytes((i * 7) % 253 for i in range(4000))
+          af = a["frames"]
+          assert len(af) == (a["ar_frames_seen"] + 5) // 6 and 45 < len(af) < 52, len(af)
+          ts = []
+          for i, f in enumerate(af):
+              assert f["index"] == i and f["depth"] == "arkit/depth/%03d.npy" % i and f["confidence"] == "arkit/confidence/%03d.npy" % i
+              assert f["tracking_state"] == "normal" and np.allclose(f["intrinsics"], [[1400, 0, 959.5], [0, 1400, 719.5], [0, 0, 1]])
+              d = np.load(io.BytesIO(s.read(f["depth"])), allow_pickle=False)
+              cmap = np.load(io.BytesIO(s.read(f["confidence"])), allow_pickle=False)
+              assert d.dtype == np.float32 and d.shape == (192, 256) and cmap.dtype == np.uint8 and cmap.shape == (192, 256)
+              assert (cmap == 2).all()
+              pose = np.asarray(f["camera_to_world"])
+              assert pose.shape == (4, 4) and np.allclose(pose[:3, :3], np.eye(3))
+              # The camera's height above the surface (world z = 0) is the depth of the surface.
+              assert abs(float(np.median(d[:20, :20])) - pose[2, 3]) < 0.001, (i, pose[2, 3])
+              ts.append(f["timestamp"])
+          assert all(b > a2 for a2, b in zip(ts, ts[1:])) and abs(ts[1] - ts[0] - 0.1) < 1e-9
+          print("synthetic ARKit pass OK:", len(af), "frames, stop", a["stop_reason"])
           print("synthetic AVF bundle OK:", len(s.namelist()), "entries,", sum(i.file_size for i in s.infolist()), "bytes")
           PY
           swiftc -O /tmp/dbx/core.swift /tmp/dbx/main.swift -o /tmp/dbx/test

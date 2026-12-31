@@ -7,7 +7,8 @@
 //  and the unsupported-device path, then drives photo bursts through the real controller with
 //  synthetic photo depth: one with the close-up step (mark the wound, then synthetic streamed depth
 //  while moving toward it, with the wound centre a 2D tracker would report), others skipping it or
-//  with it turned off, and checks the files it saves. Screenshots and the saved files go to
+//  with it turned off, and checks the files it saves. The ARKit reference pass after a close-up runs
+//  in its simulated mode (no ARKit in the Simulator), fed with synthetic ARKit frames. Screenshots and the saved files go to
 //  $SIMSHOT_DIR (set by the build workflow through TEST_RUNNER_SIMSHOT_DIR) and to the test result
 //  attachments.
 //
@@ -103,9 +104,13 @@ final class ExporterSimulatorTests: XCTestCase {
         LiDARSettings.photosPerCapture = 5
         LiDARSettings.unfilteredDepth = true
         CloseupSetting.enabled = true
+        ArkitReferenceSetting.enabled = true
+        ArkitReferenceSetting.simulated = true
         defer {
             CaptureStorage.useAppFolder()
             CloseupSetting.enabled = true
+            ArkitReferenceSetting.enabled = true
+            ArkitReferenceSetting.simulated = false
         }
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
@@ -182,14 +187,40 @@ final class ExporterSimulatorTests: XCTestCase {
                 wait(0.3)
                 snapshot(window, "3b_closeup")
             }
+            if statusText(controller).contains("ARKit") { break }
+        }
+
+        // The ARKit reference pass: back from 12 to 25 cm, slowly in to 12 cm, hold (60 frames a second).
+        status = waitForStatus(controller, "ARKit pass", seconds: 5)
+        XCTAssertTrue(status.contains("ARKit pass"), "status label: \(status)")
+        XCTAssertNotNil(views(UIButton.self, in: controller.view).first { !$0.isHidden && $0.title(for: .normal) == "Skip" },
+                        "Skip button shown before moving back")
+        XCTAssertFalse(controller.requestCapture(), "no new capture during the ARKit pass")
+        var arkitFrames = 0
+        for k in 0..<800 {
+            let d = k < 90 ? 0.12 + 0.13 * Double(k) / 90 : max(0.12, 0.25 - 0.13 * Double(k - 90) / 180)
+            controller.process(arkitFrame: synthetic.arkitFrame(k, at: d))
+            arkitFrames += 1
+            if k == 30 {
+                XCTAssertTrue(statusText(controller).contains("move back"), statusText(controller))
+            }
+            if k == 150 {
+                XCTAssertTrue(statusText(controller).contains("move slowly in"), statusText(controller))
+                XCTAssertNotNil(views(UIButton.self, in: controller.view).first { !$0.isHidden && $0.title(for: .normal) == "Done" },
+                                "Done button once moved back")
+                wait(0.3)
+                snapshot(window, "3c_arkit_pass")
+            }
             if statusText(controller).contains("Sav") { break }
         }
+        XCTAssertLessThan(arkitFrames, 400, "the pass stopped on distance, not the time limit")
         status = waitForStatus(controller, "Saved #1")
         let files = (try? FileManager.default.contentsOfDirectory(at: docs, includingPropertiesForKeys: nil)) ?? []
         snapshot(window, "3_after_synthetic_capture")
         XCTAssertTrue(status.contains("Saved #1"), "status label: \(status)")
         XCTAssertTrue(status.contains("(5 + "), "status label: \(status)")
         XCTAssertTrue(status.contains("close-up"), "status label: \(status)")
+        XCTAssertTrue(status.contains("ARKit)"), "status label: \(status)")
         XCTAssertEqual(files.filter { $0.pathExtension == "jpg" }.count, 1, "\(files)")
         XCTAssertEqual(files.filter { $0.lastPathComponent.hasSuffix("_depth.zip") }.count, 1, "\(files)")
         // The zip carries a copy of the photo (stored, so its bytes appear as they are).
@@ -225,6 +256,19 @@ final class ExporterSimulatorTests: XCTestCase {
         XCTAssertEqual(lastCircle[2], 1400 * 0.012 / 0.123, accuracy: 4)
         let target = try XCTUnwrap(closeup["target"] as? [String: Any])
         XCTAssertEqual((target["radius_m"] as? Double) ?? 0, 0.012, accuracy: 0.0005)
+        XCTAssertEqual(meta["arkit_reference_step"] as? String, "recorded")
+        let arkit = try XCTUnwrap(meta["arkit_reference"] as? [String: Any])
+        XCTAssertEqual(arkit["stop_reason"] as? String, "distance_reached")
+        XCTAssertEqual(arkit["depth_size"] as? [Int], [192, 256])
+        XCTAssertEqual(arkit["source"] as? String, "simulated")
+        XCTAssertTrue(arkit["video"] is NSNull, "no camera images in the Simulator, so no ARKit video")
+        let arkitMetaFrames = try XCTUnwrap(arkit["frames"] as? [[String: Any]])
+        let arkitSeen = try XCTUnwrap(arkit["ar_frames_seen"] as? Int)
+        XCTAssertEqual(arkitMetaFrames.count, (arkitSeen + 5) / 6, "every 6th of \(arkitSeen) ARKit frames")
+        XCTAssertGreaterThan(arkitMetaFrames.count, 40)
+        XCTAssertEqual(arkitMetaFrames.first?["tracking_state"] as? String, "normal")
+        XCTAssertNotNil(arkitMetaFrames.first?["camera_to_world"] as? [[Double]], "ARKit frames have poses")
+        XCTAssertNotNil(zipBytes.range(of: Data("arkit/confidence/000.npy".utf8)), "ARKit confidence in the zip")
         XCTAssertTrue(controller.requestCapture(), "a new capture can start once the last one is saved")
         XCTAssertFalse(dismissed)
 
@@ -261,6 +305,8 @@ final class ExporterSimulatorTests: XCTestCase {
         let skippedMeta = bundleMeta(zipData)
         XCTAssertEqual(skippedMeta?["closeup_step"] as? String, "skipped")
         XCTAssertNil(skippedMeta?["closeup"], "no close-up section when skipped")
+        XCTAssertEqual(skippedMeta?["arkit_reference_step"] as? String, "no_closeup")
+        XCTAssertNil(skippedMeta?["arkit_reference"], "no ARKit pass without a close-up")
 
         // The chosen folder has gone: the capture is kept on the iPhone and the screen says so.
         try FileManager.default.removeItem(at: chosen)
@@ -279,6 +325,31 @@ final class ExporterSimulatorTests: XCTestCase {
         let newest = try XCTUnwrap(listing(docs).filter { $0.hasSuffix("_depth.zip") }.last)
         XCTAssertEqual(bundleMeta(try Data(contentsOf: docs.appendingPathComponent(newest)))?["closeup_step"] as? String, "off")
         CloseupSetting.enabled = true
+
+        // A close-up, then the ARKit pass skipped before moving back: saved without it.
+        XCTAssertTrue(controller.requestCapture())
+        for i in 400..<405 {
+            controller.process(photoDepth: synthetic.depthFrame(i), photo: { synthetic.imagePlanes() })
+        }
+        status = waitForStatus(controller, "Tap wound", seconds: 5)
+        XCTAssertTrue(controller.markTarget(centre: centre, edge: edge), "status label: \(status)")
+        for k in 0..<180 {
+            let d = max(0.12, 0.25 - 0.13 * Double(k) / 40)
+            controller.process(closeupDepth: synthetic.approachFrame(k, at: d), centre: synthetic.woundCentre(at: d))
+            if statusText(controller).contains("ARKit") { break }
+        }
+        status = waitForStatus(controller, "ARKit pass", seconds: 5)
+        XCTAssertTrue(status.contains("ARKit pass"), "status label: \(status)")
+        for k in 0..<10 { controller.process(arkitFrame: synthetic.arkitFrame(k, at: 0.12)) }
+        controller.fpsButtonTapped()
+        status = waitForStatus(controller, "Saved #5")
+        XCTAssertTrue(status.contains("Saved #5") && status.contains("close-up") && !status.contains("ARKit)"), "status label: \(status)")
+        XCTAssertEqual(listing(docs).count, 8, "\(listing(docs))")
+        let skippedPass = try XCTUnwrap(listing(docs).filter { $0.hasSuffix("_depth.zip") }.last)
+        let skippedPassMeta = bundleMeta(try Data(contentsOf: docs.appendingPathComponent(skippedPass)))
+        XCTAssertEqual(skippedPassMeta?["closeup_step"] as? String, "recorded")
+        XCTAssertEqual(skippedPassMeta?["arkit_reference_step"] as? String, "skipped")
+        XCTAssertNil(skippedPassMeta?["arkit_reference"], "a skipped ARKit pass is not saved")
 
         // Settings screen with a folder chosen.
         try FileManager.default.createDirectory(at: chosen, withIntermediateDirectories: true)
